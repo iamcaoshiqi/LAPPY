@@ -246,6 +246,10 @@ body[data-input="keyboard"] *, body[data-input="keyboard"] *::after { animation:
 
 .home-picker { position: fixed; margin: 0; padding: 18px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); border: 1px solid var(--wb-border); border-radius: 16px; background: var(--wb-surface); color: var(--wb-text); box-shadow: 0 16px 48px #0002; transform-origin: bottom left; }
 .home-picker[open] { animation: home-picker-enter 180ms var(--ease-out); }
+/* Scaling from the left edge shifts the columns by different amounts at fractional DPI. */
+:root[data-platform="win32"] .home-picker[open] { animation-name: home-picker-fade; }
+:root[data-platform="win32"] .home-picker-options { scrollbar-gutter: stable; }
+@keyframes home-picker-fade { from { opacity: 0; } to { opacity: 1; } }
 .home-picker::backdrop { background: transparent; }
 .home-picker header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
 .home-picker h2 { margin: 0; font-size: 16px; }

@@ -4,6 +4,6 @@ function applyAppAppearance(preferences) {
   window.dispatchEvent(new CustomEvent('app-preferences', {detail:preferences}));
 }
 window.desktopPet.onPreferences(applyAppAppearance);
-window.desktopPet.getPreferences().then(applyAppAppearance).catch(() => {
+const appAppearanceReady = window.desktopPet.getPreferences().then(applyAppAppearance).catch(() => {
   document.documentElement.dataset.appearance = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 });

@@ -62,10 +62,12 @@ async function fullyVisible(page, selector) {
     }
     await app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows().find(win=>win.getTitle()==='Lappy').setContentSize(1020,708));
     await page.locator('.nav-item[data-view="home"]').click();
-    await page.locator('.home-portrait[data-operator-id="shu"]').click();
     await page.locator('#focus-settings').click();
     await page.locator('#focus-page-start').click();
-    await check('focus identifies selected companion', async()=>assert.ok((await page.locator('#focus-page-title').textContent()).includes('黍')));
+    await check('focus opens the current timer screen', async()=>{
+      assert.equal(await page.locator('#focus-page-title').textContent(),'专注时间');
+      assert.equal(await page.locator('#focus-page-status').textContent(),'专注中');
+    });
     await check('focus progress reflects elapsed time', async()=>{
       await page.evaluate(()=>{focusTimer.deadline=Date.now()+focusTimer.duration*500;renderFocus();});
       assert.ok(Number(await page.locator('#focus-page-timeline').getAttribute('aria-valuenow'))>=49);

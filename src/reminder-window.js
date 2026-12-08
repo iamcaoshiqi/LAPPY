@@ -3,7 +3,7 @@ const path = require('node:path');
 const {randomUUID} = require('node:crypto');
 const {placeReminderBubble} = require('./reminder-placement');
 
-function createReminderWindow({getPetWindow, getAlwaysOnTop, preload}) {
+function createReminderWindow({getPetWindow, fallbackPetBodyBounds, getAlwaysOnTop, preload}) {
   let window;
   let loading;
   let active;
@@ -15,11 +15,12 @@ function createReminderWindow({getPetWindow, getAlwaysOnTop, preload}) {
 
   function position() {
     const pet = getPetWindow();
-    if (!active || !window || window.isDestroyed() || !pet || pet.isDestroyed() || !petBody) return;
+    if (!active || !window || window.isDestroyed() || !pet || pet.isDestroyed()) return;
     const petWindow = pet.getBounds();
+    const body = petBody || fallbackPetBodyBounds;
     const visual = {
-      x:Math.round(petWindow.x+petBody.left),y:Math.round(petWindow.y+petBody.top),
-      width:Math.max(1,Math.round(petBody.width)),height:Math.max(1,Math.round(petBody.height))
+      x:Math.round(petWindow.x+body.left),y:Math.round(petWindow.y+body.top),
+      width:Math.max(1,Math.round(body.width)),height:Math.max(1,Math.round(body.height))
     };
     const {workArea} = screen.getDisplayMatching(visual);
     const {side,...bounds} = placeReminderBubble(visual,{width:336,height:active.height || 180},workArea);
@@ -27,25 +28,16 @@ function createReminderWindow({getPetWindow, getAlwaysOnTop, preload}) {
     if (Object.keys(bounds).some(key => bounds[key] !== previous[key])) window.setBounds(bounds,false);
   }
 
-  async function refreshPetBounds() {
-    const pet = getPetWindow();
-    if (!pet || pet.isDestroyed()) throw new Error('Desktop pet window is unavailable');
-    if (pet.webContents.isLoading()) {
-      await new Promise((resolve,reject) => {
-        const cleanup = () => {
-          clearTimeout(timer);
-          pet.webContents.removeListener('did-finish-load',loaded);
-          pet.webContents.removeListener('did-fail-load',failed);
-        };
-        const loaded = () => {cleanup();resolve();};
-        const failed = () => {cleanup();reject(new Error('Desktop pet failed to load'));};
-        const timer = setTimeout(failed,5000);
-        pet.webContents.once('did-finish-load',loaded);
-        pet.webContents.once('did-fail-load',failed);
-      });
-    }
-    petBody = await pet.webContents.executeJavaScript('getPetBodyBounds()');
-    position();
+  // Position from the last reported frame immediately. A cold video reports
+  // precise bounds on loadeddata, and an already playing pet can refine them.
+  function refreshPetBounds() {
+    const pet = trackedPet;
+    if (!pet || pet.isDestroyed() || pet.webContents.isLoading()) return;
+    pet.webContents.executeJavaScript('getPetBodyBounds()').then(bounds => {
+      if (getPetWindow() !== pet || pet.isDestroyed()) return;
+      petBody = bounds;
+      position();
+    }).catch(() => {});
   }
 
   function dismiss() {
@@ -62,17 +54,17 @@ function createReminderWindow({getPetWindow, getAlwaysOnTop, preload}) {
     dismiss();
   }
 
-  const resized = () => refreshPetBounds().catch(() => {});
   function trackPet(pet) {
     if (trackedPet === pet) return;
     if (trackedPet) {
       trackedPet.removeListener('move',position);
-      trackedPet.removeListener('resize',resized);
+      trackedPet.removeListener('resize',refreshPetBounds);
       trackedPet.removeListener('closed',cancelAll);
     }
     trackedPet = pet;
+    petBody = null;
     pet.on('move',position);
-    pet.on('resize',resized);
+    pet.on('resize',refreshPetBounds);
     pet.on('closed',cancelAll);
   }
 
@@ -85,7 +77,11 @@ function createReminderWindow({getPetWindow, getAlwaysOnTop, preload}) {
       webPreferences:{preload,backgroundThrottling:false}
     });
     window.setAlwaysOnTop(getAlwaysOnTop(),'floating');
-    loading = window.loadFile(path.join(__dirname,'pet/reminder.html'));
+    const bubble = window;
+    loading = bubble.loadFile(path.join(__dirname,'pet/reminder.html')).catch(error => {
+      if (!bubble.isDestroyed()) bubble.destroy();
+      throw error;
+    });
     return loading;
   }
 
@@ -97,7 +93,8 @@ function createReminderWindow({getPetWindow, getAlwaysOnTop, preload}) {
       const pet = getPetWindow();
       if (!pet || pet.isDestroyed()) throw new Error('Desktop pet window is unavailable');
       trackPet(pet);
-      await Promise.all([ensureWindow(),refreshPetBounds()]);
+      refreshPetBounds();
+      await ensureWindow();
       if (active !== request) return;
       deliveryTimer = setTimeout(() => {
         request.reject(new Error('Reminder display timed out'));
@@ -114,8 +111,8 @@ function createReminderWindow({getPetWindow, getAlwaysOnTop, preload}) {
     if (!window || event.sender !== window.webContents || !active || active.id !== requestId || !Number.isFinite(height)) return;
     active.height = Math.max(100,Math.ceil(height));
     position();
-    window.showInactive();
     if (!active.shown) {
+      window.showInactive();
       active.shown = true;
       clearTimeout(deliveryTimer);
       active.resolve();
@@ -128,6 +125,7 @@ function createReminderWindow({getPetWindow, getAlwaysOnTop, preload}) {
   const updateBody = (event,bounds) => {
     const pet = getPetWindow();
     if (pet && event.sender === pet.webContents && ['left','top','width','height'].every(key => Number.isFinite(bounds?.[key]))) {
+      trackPet(pet);
       petBody = bounds;
       position();
     }
@@ -152,7 +150,7 @@ function createReminderWindow({getPetWindow, getAlwaysOnTop, preload}) {
       if (window && !window.isDestroyed()) window.destroy();
       if (trackedPet) {
         trackedPet.removeListener('move',position);
-        trackedPet.removeListener('resize',resized);
+        trackedPet.removeListener('resize',refreshPetBounds);
         trackedPet.removeListener('closed',cancelAll);
       }
       ipcMain.removeHandler('reminder:resize');
