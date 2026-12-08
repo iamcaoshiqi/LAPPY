@@ -197,7 +197,8 @@ body.sidebar-ready.sidebar-collapsed .nav-item span { transition: opacity 90ms e
   .home-portraits { min-height: 116px; }
   .home-avatar { width: 58px; height: 58px; }
   .home-focus-card header { margin-bottom: 0; }
-  .home-focus { grid-template-rows: 42px 50px; }
+  /* The compact pointer starts 2px above its row. Keep the regular 8px clearance. */
+  .home-focus { grid-template-rows: 42px 50px; row-gap: 10px; }
   #focus-clock { font-size: 42px; }
   .focus-timeline { height: 50px; }
   .focus-tick { top: 21px; }

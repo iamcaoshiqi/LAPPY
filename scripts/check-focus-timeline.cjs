@@ -6,9 +6,34 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'lappy-focus-check-'));
-const output = path.join(root, 'output/playwright/focus-timeline');
+const output = process.env.LAPPY_TEST_OUTPUT || path.join(root, 'output/playwright/focus-timeline');
 fs.mkdirSync(output, { recursive: true });
 fs.writeFileSync(path.join(profile, 'boot.cjs'), `const {app}=require('electron');require('node:os').homedir=()=>${JSON.stringify(profile)};app.setPath('userData',${JSON.stringify(path.join(profile, 'profile'))});require(${JSON.stringify(path.join(root, 'src/main.js'))});`);
+
+async function checkClockSpacing(app, page) {
+  const win = await app.browserWindow(page);
+  const initial = await win.evaluate(w => w.getContentSize());
+  const measure = () => page.evaluate(async () => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const pointer = document.querySelector('#focus-timeline .focus-playhead');
+    const tip = pointer.getBoundingClientRect().top + parseFloat(getComputedStyle(pointer, '::before').top);
+    const gap = tip - document.querySelector('#focus-clock').getBoundingClientRect().bottom;
+    return { width: innerWidth, height: innerHeight, gap };
+  });
+  const samples = [await measure()];
+  for (const size of [[1280, 900], [1280, 901]]) {
+    await win.evaluate((w, size) => w.setContentSize(...size), size);
+    samples.push(await measure());
+  }
+  await win.evaluate(w => w.maximize());
+  samples.push(await measure());
+  await win.evaluate(w => w.unmaximize());
+  await win.evaluate((w, size) => w.setContentSize(...size), initial);
+  const gaps = samples.map(sample => sample.gap);
+  assert.ok(Math.min(...gaps) >= 8 && Math.max(...gaps) - Math.min(...gaps) <= 1,
+    `clearance from the clock to the ruler tip across window sizes: ${JSON.stringify(samples)}`);
+  console.log('Clock to ruler tip (CSS px)', samples);
+}
 
 (async () => {
   let app;
@@ -20,6 +45,7 @@ fs.writeFileSync(path.join(profile, 'boot.cjs'), `const {app}=require('electron'
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
     await page.waitForSelector('.home-portrait');
     await page.evaluate(() => document.fonts.ready);
+    await checkClockSpacing(app, page);
     const state = () => page.evaluate(() => ({
       status: focusTimer.status, remaining: focusTimer.remaining(), frame: homeFocusTimeline.frame,
       clock: document.querySelector('#focus-clock').textContent,

@@ -349,7 +349,7 @@ function showPetMenuWindow(petBodyBounds) {
   }
 
   const showMenu = () => {
-    sendPetSelection();
+    // The menu reads the initial selection on load and follows actual action changes.
     petMenuWindow.setPosition(position.x, position.y, false);
     petMenuWindow.show();
     petMenuWindow.focus();
@@ -587,6 +587,11 @@ ipcMain.on("pet:hide-menu", () => {
 ipcMain.on("pet:set-selection", (_event, selection) => {
   selectedOperatorId = selection.operatorId;
   selectedActionId = selection.actionId;
+  sendPetSelection();
+});
+ipcMain.on("pet:action-ended", (event, { operatorId, actionId }) => {
+  if (event.sender !== petWindow?.webContents || operatorId !== selectedOperatorId || actionId !== selectedActionId) return;
+  selectedActionId = "relax";
   sendPetSelection();
 });
 ipcMain.on("manager:open-current", () => {

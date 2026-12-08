@@ -21,11 +21,8 @@
     };
   }
 
-  function renderArtwork(element, operator) {
+  async function renderArtwork(element, operator) {
     if (!element.layoutArtwork) {
-      const image = document.createElement('img');
-      image.alt = '';
-      element.append(image);
       const home = element.classList.contains('home-art');
       const view = element.closest('.view');
       const heading = view.querySelector(home ? '.home-heading' : '.detail-heading');
@@ -33,6 +30,8 @@
       const rightPanel = home ? view.querySelector('.today-panel') : null;
       const scroll = home ? null : view.querySelector('.detail-scroll');
       element.layoutArtwork = () => {
+        const image = element.firstElementChild;
+        if (!image) return;
         const canvas = element.getBoundingClientRect();
         if (!canvas.width || !canvas.height) return;
         const headingRect = heading.getBoundingClientRect();
@@ -49,11 +48,42 @@
       const observer = new ResizeObserver(element.layoutArtwork);
       for (const target of [element, heading, lowerPanel, rightPanel, scroll].filter(Boolean)) observer.observe(target);
     }
-    element.artworkComposition = operator.artworkMissing
+    const source = operator.artworkSrc;
+    if (element.firstElementChild?.artworkSource === source) {
+      // Returning to the displayed operator cancels any slower selection.
+      element.pendingArtwork = null;
+      element.layoutArtwork();
+      return;
+    }
+    if (element.pendingArtwork?.artworkSource === source) return;
+
+    const image = new Image();
+    image.alt = '';
+    image.artworkSource = source; // Keep the selection's URL even if it needs the placeholder.
+    image.src = source;
+    element.pendingArtwork = image;
+    let missing = operator.artworkMissing;
+    try {
+      await image.decode();
+    } catch {
+      if (element.pendingArtwork !== image) return;
+      missing = true;
+      image.src = './assets/operator-placeholder.svg';
+      try {
+        await image.decode();
+      } catch {
+        if (element.pendingArtwork === image) element.pendingArtwork = null;
+        return;
+      }
+    }
+    if (element.pendingArtwork !== image) return;
+    element.pendingArtwork = null;
+    // Commit the decoded pixels and their placement before the next paint.
+    element.artworkComposition = missing
       ? { ...fallback, focus: [0, 0, 1, 1] }
       : operator.artworkComposition || fallback;
-    element.querySelector('img').src = operator.artworkSrc;
-    element.classList.toggle('artwork-missing', operator.artworkMissing);
+    element.replaceChildren(image);
+    element.classList.toggle('artwork-missing', missing);
     element.layoutArtwork();
   }
   if (typeof module !== 'undefined') module.exports = { composeArtwork };

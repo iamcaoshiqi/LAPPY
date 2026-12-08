@@ -4,10 +4,59 @@ const os = require('node:os');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
-const output = path.join(root, 'output/playwright/artwork-composition');
+const output = process.env.LAPPY_TEST_OUTPUT || path.join(root, 'output/playwright/artwork-composition');
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'lappy-artwork-'));
 fs.mkdirSync(output, { recursive: true });
 fs.writeFileSync(path.join(profile, 'boot.cjs'), `const {app}=require('electron');require('os').homedir=()=>${JSON.stringify(profile)};app.setPath('userData',${JSON.stringify(profile + '/profile')});require(${JSON.stringify(root + '/src/main.js')});`);
+
+async function checkQuickSwitches(page) {
+  const slots = page.locator('.home-portrait');
+  const waitForSelection = () => page.waitForFunction(() => {
+    const image = document.querySelector('.home-art img');
+    return image?.complete && image.naturalWidth > 0 && image.currentSrc === homeOperator().artworkSrc;
+  });
+  await waitForSelection();
+  // Hold the second slot's real decode while we switch back or select a third slot.
+  for (const nextSlot of [0, 2]) {
+    const { before, during } = await page.evaluate(() => {
+      const slot = document.querySelectorAll('.home-portrait')[1];
+      const source = operators.find(op => op.id === slot.dataset.operatorId).artworkSrc;
+      const decode = HTMLImageElement.prototype.decode;
+      const gate = Promise.withResolvers();
+      let delayed;
+      HTMLImageElement.prototype.decode = function () {
+        const ready = decode.call(this);
+        if (this.src !== source) return ready;
+        delayed = Promise.all([ready, gate.promise]);
+        return delayed;
+      };
+      window.finishSlowArtwork = async () => {
+        HTMLImageElement.prototype.decode = decode;
+        gate.resolve();
+        await delayed;
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      };
+      const frame = () => {
+        const image = document.querySelector('.home-art img');
+        return { source: image.currentSrc, placement: image.getBoundingClientRect().toJSON(), ready: image.complete };
+      };
+      const before = frame();
+      slot.click();
+      return { before, during: frame() };
+    });
+    assert.deepEqual(during, before, 'keep the visible artwork and its placement together during a switch');
+    await slots.nth(nextSlot).click();
+    await waitForSelection();
+    await page.evaluate(() => window.finishSlowArtwork());
+    assert.ok(await page.evaluate(() => document.querySelector('.home-art img').currentSrc === homeOperator().artworkSrc),
+      'a late decode must not replace the most recent selection');
+  }
+  for (const slot of [3, 1, 2, 0]) {
+    await slots.nth(slot).click();
+    await waitForSelection();
+  }
+}
+
 (async () => {
   const app = await _electron.launch({ executablePath: require('electron'), args: [profile + '/boot.cjs'] });
   try {
@@ -15,8 +64,11 @@ fs.writeFileSync(path.join(profile, 'boot.cjs'), `const {app}=require('electron'
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.waitForSelector('.home-portrait');
+    await checkQuickSwitches(page);
     const { operators } = await page.evaluate(() => window.desktopPet.getOperators());
-    async function verifyComposition(selector, label) {
+    async function verifyComposition(selector, source, label) {
+      await page.waitForFunction(({selector, source}) =>
+        document.querySelector(selector + ' img')?.currentSrc === source, {selector, source});
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const result = await page.locator(selector).evaluate(el => {
         const image = el.querySelector('img').getBoundingClientRect();
@@ -29,15 +81,21 @@ fs.writeFileSync(path.join(profile, 'boot.cjs'), `const {app}=require('electron'
         const [l, t, r, b] = el.artworkComposition.focus;
         return {
           subject: { x: image.x + l * image.width, y: image.y + t * image.height, right: image.x + r * image.width, bottom: image.y + b * image.height },
-          gap: { x: heading.right, y: view.getBoundingClientRect().top, right, bottom: lower.top },
+          gap: { x: heading.right + 14, y: view.getBoundingClientRect().top + 4, right: right - (home ? 14 : 26), bottom: lower.top - 14 },
           canvasWidth: canvas.width, canvasHeight: canvas.height, viewWidth: view.clientWidth, imageWidth: image.width,
           fade: getComputedStyle(el, '::after').backgroundImage
         };
       });
       const { subject: s, gap: g } = result;
-      assert.ok(s.x >= g.x && s.y >= g.y && s.right <= g.right && s.bottom <= g.bottom, `${label}: focal subject overlaps UI`);
+      const tolerance = 0.5;
+      assert.ok(s.x >= g.x - tolerance && s.y >= g.y - tolerance && s.right <= g.right + tolerance && s.bottom <= g.bottom + tolerance,
+        `${label}: focal subject encroaches on the UI gutters`);
       assert.ok(result.canvasWidth >= result.viewWidth, `${label}: background must span the page`);
-      assert.ok(result.imageWidth >= Math.min(result.viewWidth * 0.75, result.canvasHeight * 0.9), `${label}: artwork became too small`);
+      // A compact window can reach the available width between controls before the page-size target.
+      const fillsAvailableWidth = Math.abs((s.right - s.x) - (g.right - g.x)) <= tolerance;
+      const fillsAvailableHeight = Math.abs((s.bottom - s.y) - (g.bottom - g.y)) <= tolerance;
+      assert.ok(result.imageWidth >= Math.min(result.viewWidth * 0.75, result.canvasHeight * 0.9) || fillsAvailableWidth || fillsAvailableHeight,
+        `${label}: artwork became too small for the available space`);
       assert.match(result.fade, /linear-gradient/, `${label}: readability fade missing`);
     }
     const quick = process.argv.includes('--quick');
@@ -52,9 +110,7 @@ fs.writeFileSync(path.join(profile, 'boot.cjs'), `const {app}=require('electron'
         for (const view of ['home', 'detail']) {
           if (view === 'detail') await page.locator('#home-detail').click();
           const selector = view === 'home' ? '.home-art' : '.detail-art';
-          await page.locator(selector + ' img').evaluate(img => img.decode());
-          await page.waitForFunction(selector => document.querySelector(selector + ' img').width > 0, selector);
-          await verifyComposition(selector, `${op.id}/${view}/${width}`);
+          await verifyComposition(selector, op.artworkSrc, `${op.id}/${view}/${width}`);
           for (const theme of ['light', 'dark']) {
             await page.evaluate(async theme => {
               await window.desktopPet.setPreferences({ appearance: theme });
@@ -71,19 +127,20 @@ fs.writeFileSync(path.join(profile, 'boot.cjs'), `const {app}=require('electron'
     // without forcing the focal subject beneath the action panel.
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(w => w.getTitle() === 'Lappy').setContentSize(1200, 800));
     for (const id of ['wisadel', 'deepcolor']) {
+      const source = operators.find(op => op.id === id).artworkSrc;
       await page.locator('.nav-item[data-view="home"]').click();
       await page.evaluate(id => { homeOperatorId = id; renderWorkbench(); }, id);
       for (const view of ['home', 'detail']) {
         if (view === 'detail') await page.locator('#home-detail').click();
         const selector = view === 'home' ? '.home-art' : '.detail-art';
         await page.locator('#sidebar-toggle').click();
-        await verifyComposition(selector, `${id}/${view}/sidebar-collapsed`);
+        await verifyComposition(selector, source, `${id}/${view}/sidebar-collapsed`);
         await page.screenshot({ path: path.join(output, `${id}-${view}-sidebar-collapsed.png`), animations: 'disabled' });
         await page.locator('#sidebar-toggle').click();
-        await verifyComposition(selector, `${id}/${view}/sidebar-restored`);
+        await verifyComposition(selector, source, `${id}/${view}/sidebar-restored`);
       }
     }
     assert.deepEqual(errors, []);
-    console.log(`PASS: ${entries.length} operators × home/detail × ${sizes.length} verified sizes × light/dark; large full-page backgrounds, focal subjects clear of UI, sidebar resize, no renderer errors.`);
+    console.log(`PASS: four quick slots, delayed and cancelled artwork switches; ${entries.length} operators × home/detail × ${sizes.length} verified sizes × light/dark; focal subjects clear of UI, sidebar resize, no renderer errors.`);
   } finally { await app.close(); fs.rmSync(profile, { recursive: true, force: true }); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

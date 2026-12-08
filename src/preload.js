@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld("desktopPet", {
   closeReminderBubble: () => ipcRenderer.send("reminder:close"),
   reportPetBounds: (bounds) => ipcRenderer.send("pet:body-bounds", bounds),
   setPetSelection: (selection) => ipcRenderer.send("pet:set-selection", selection),
+  reportPetActionEnded: (selection) => ipcRenderer.send("pet:action-ended", selection),
   setPetAlwaysOnTop: (enabled) => ipcRenderer.send("pet:set-always-on-top", enabled),
   setPetMouseIgnored: (ignored) => ipcRenderer.send("pet:set-ignore-mouse-events", ignored),
   openManager: () => ipcRenderer.send("manager:open-current"),
