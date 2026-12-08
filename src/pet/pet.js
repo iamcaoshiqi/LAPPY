@@ -206,13 +206,14 @@ petVideo.addEventListener('loadeddata', () => window.desktopPet.reportPetBounds(
 
 window.addEventListener("contextmenu", async (event) => {
   event.preventDefault();
+  const bounds = getPetBodyBounds();
+  if (isDragging) window.desktopPet.endPetDrag(bounds);
   isDragging = false;
   dragStartPoint = null;
   dragPetBodyBounds = null;
   dragMoved = false;
-  window.desktopPet.endPetDrag(getPetBodyBounds());
   setMouseIgnored(false);
-  await window.desktopPet.showPetMenu(getPetBodyBounds());
+  await window.desktopPet.showPetMenu(bounds);
 });
 
 window.addEventListener("mousedown", (event) => {
@@ -261,7 +262,8 @@ window.addEventListener("mousemove", (event) => {
 });
 
 window.addEventListener("mouseup", (event) => {
-  const shouldInteract = isDragging && !dragMoved && event.button === 0 && isOpaquePetPixel(event);
+  if (event.button !== 0 || !isDragging) return;
+  const shouldInteract = !dragMoved && isOpaquePetPixel(event);
   isDragging = false;
   window.desktopPet.endPetDrag(dragPetBodyBounds || getPetBodyBounds());
   dragStartPoint = null;

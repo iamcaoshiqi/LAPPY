@@ -46,7 +46,8 @@ window.desktopPet.getOperators().then((data) => {
   currentActionId = data.selectedActionId;
   alwaysOnTopToggle.checked = data.petAlwaysOnTop !== false;
   renderPetMenu();
-});
+  return appAppearanceReady;
+}).then(() => window.desktopPet.petMenuReady());
 
 window.desktopPet.onPetSelection((selection) => {
   currentOperatorId = selection.operatorId;

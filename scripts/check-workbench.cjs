@@ -151,7 +151,7 @@ try {
  assert.equal(await page.locator('.reminder-item').count(),0);
  const pet=app.windows().find(window=>window!==page);
  await pet.waitForSelector('#pet-video');
- const menuPromise=app.waitForEvent('window');
+ const menuPromise=app.windows().find(win=>win.url().endsWith('/pet-menu/menu.html')) || app.waitForEvent('window');
  await pet.evaluate(()=>window.desktopPet.showPetMenu({left:150,top:60,width:150,height:200}));
  const menu=await menuPromise;await menu.waitForSelector('.pet-action');
  await menu.screenshot({path:outputDir+'/pet-menu-dark.png'});

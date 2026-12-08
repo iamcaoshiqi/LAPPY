@@ -17,7 +17,8 @@ window.desktopPet.onReminder(reminder => {
   note.hidden = !reminder.note;
   document.querySelector('#bubble-date').textContent = reminder.date?.replaceAll('-','/') || '';
   document.querySelector('#bubble-clock').textContent = reminder.time || '';
-  requestAnimationFrame(reportSize);
+  // The first size unlocks showInactive(), including while the renderer is hidden.
+  reportSize();
 });
 new ResizeObserver(reportSize).observe(bubble);
 document.querySelector('#bubble-open').onclick = () => {

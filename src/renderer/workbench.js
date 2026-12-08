@@ -1,3 +1,4 @@
+document.documentElement.dataset.platform = window.desktopPet.platform;
 const appearanceQuery = matchMedia('(prefers-color-scheme: dark)');
 const appearanceKey = 'desktop-lappland:appearance';
 let appearance = localStorage.getItem(appearanceKey) || 'system';

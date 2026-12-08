@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("desktopPet", {
+  platform: process.platform,
   getPreferences: () => ipcRenderer.invoke("app:get-preferences"),
   setPreferences: (update) => ipcRenderer.invoke("app:set-preferences", update),
   openReminders: () => ipcRenderer.send("manager:open-reminders"),
@@ -36,6 +37,7 @@ contextBridge.exposeInMainWorld("desktopPet", {
   endPetDrag: (petBodyBounds) => ipcRenderer.send("pet:drag-end", petBodyBounds),
   keepPetVisible: (petBodyBounds) => ipcRenderer.send("pet:keep-visible", petBodyBounds),
   showPetMenu: (petBodyBounds) => ipcRenderer.invoke("pet:show-menu", petBodyBounds),
+  petMenuReady: () => ipcRenderer.send("pet:menu-ready"),
   hidePetMenu: () => ipcRenderer.send("pet:hide-menu"),
   onPetSelection: (callback) => {
     const listener = (_event, selection) => callback(selection);

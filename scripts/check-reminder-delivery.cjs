@@ -33,11 +33,6 @@ require(${JSON.stringify(path.join(root,'src/main.js'))});
     page.setDefaultTimeout(10000);
     await page.waitForSelector('.home-portrait');
     await page.clock.setFixedTime(new Date(initialTime));
-    const petCreated = app.waitForEvent('window');
-    await page.locator('#home-show-pet').click();
-    const pet = await petCreated;
-    pet.setDefaultTimeout(5000);
-    await pet.waitForFunction(() => document.querySelector('#pet-video')?.readyState >= 2);
     await page.locator('.nav-item[data-view="reminders"]').click();
     async function addReminder(content, time) {
       await page.locator('#reminder-content').fill(content);
@@ -48,13 +43,30 @@ require(${JSON.stringify(path.join(root,'src/main.js'))});
     }
     await addReminder('主面板打开时的到点提醒', '12:01');
     await addReminder('主面板关闭后的到点提醒', '12:02');
+    async function advanceUntilVisible(due, content, label) {
+      const started = performance.now();
+      await app.evaluate((_electron, now) => { global.__reminderTestNow = now; }, due);
+      do {
+        const visible = await app.evaluate(async ({BrowserWindow}, content) => {
+          const win = BrowserWindow.getAllWindows().find(w => w.getTitle() === 'Lappy Reminder');
+          if (!win?.isVisible()) return false;
+          return await win.webContents.executeJavaScript("document.querySelector('#bubble-content')?.textContent") === content;
+        }, content);
+        if (visible) {
+          console.log(`PASS: ${label} visible ${Math.round(performance.now() - started)} ms after due, including the scheduler tick.`);
+          return;
+        }
+        await new Promise(resolve => setTimeout(resolve,25));
+      } while (performance.now() - started < 3000);
+      assert.fail(`${label} did not appear within 3 seconds`);
+    }
     const firstDue = new Date(2026,11,2,12,1).getTime();
-    const bubbleCreated = app.waitForEvent('window');
-    await app.evaluate((_electron, now) => { global.__reminderTestNow = now; }, firstDue);
+    await advanceUntilVisible(firstDue, '主面板打开时的到点提醒', 'Cold pet and first bubble');
     await page.clock.setFixedTime(new Date(firstDue));
-    const bubble = await bubbleCreated;
+    const bubble = app.windows().find(p => p.url().endsWith('/pet/reminder.html'));
+    const pet = app.windows().find(p => p.url().includes('/pet/pet.html'));
+    await pet.waitForFunction(() => document.querySelector('#pet-video')?.readyState >= 2);
     bubble.setDefaultTimeout(5000);
-    await bubble.waitForFunction(() => document.querySelector('#bubble-content')?.textContent === '主面板打开时的到点提醒');
     assert.equal(await bubble.locator('#bubble-date').textContent(),'2026/12/02');
     assert.equal(await bubble.locator('#bubble-clock').textContent(),'12:01');
     assert.equal((await bubble.locator('#bubble-time').textContent()).includes('·'),false);
@@ -75,13 +87,11 @@ require(${JSON.stringify(path.join(root,'src/main.js'))});
     await bubble.locator('#bubble-close').click();
     await app.evaluate(async ({BrowserWindow}) => {
       const manager = BrowserWindow.getAllWindows().find(window => window.getTitle() === 'Lappy');
-      await new Promise(resolve => { manager.once('closed',resolve);manager.close(); });
+      await new Promise(resolve => {manager.once(process.platform === 'win32' ? 'hide' : 'closed',resolve);manager.close();});
     });
-    assert.equal(await app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows().filter(window => window.getTitle() === 'Lappy').length), 0);
+    assert.equal(await app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows().filter(window => window.getTitle() === 'Lappy' && window.isVisible()).length), 0);
     const secondDue = new Date(2026,11,2,12,2).getTime();
-    await app.evaluate((_electron, now) => { global.__reminderTestNow = now; }, secondDue);
-    console.log('Manager closed; waiting for the next scheduled reminder…');
-    await bubble.waitForFunction(() => document.querySelector('#bubble-content').textContent === '主面板关闭后的到点提醒');
+    await advanceUntilVisible(secondDue, '主面板关闭后的到点提醒', 'Warm bubble with manager closed');
     await bubble.screenshot({path:path.join(output,'background-bubble.png')});
     console.log('PASS: scheduled reminder reaches the pet with the manager closed.');
     const body = await pet.evaluate(() => getPetBodyBounds());
@@ -122,7 +132,7 @@ require(${JSON.stringify(path.join(root,'src/main.js'))});
     }
     fs.writeFileSync(path.join(output,'placements.json'),JSON.stringify(placements,null,2));
     console.log('PASS: default above, four edges, four corners, full content, live following.');
-    const reopened = app.waitForEvent('window');
+    const reopened = process.platform === 'win32' ? Promise.resolve(page) : app.waitForEvent('window');
     await bubble.locator('#bubble-open').click();
     const manager = await reopened;
     await manager.waitForSelector('#reminders-view.view-active');
@@ -153,7 +163,8 @@ require(${JSON.stringify(path.join(root,'src/main.js'))});
     await bubble.waitForFunction(() => document.querySelector('#bubble-content').textContent === '同一时刻的第二条提醒');
     await manager.waitForFunction(async () => (await window.desktopPet.getReminders([])).every(item => item.notifiedOn === 'once'));
     assert.deepEqual(errors,[]);
-    const logs = fs.readFileSync(path.join(profile,'Library/Logs/Desktop Lappland/main.log'),'utf8');
+    const logPath = process.platform === 'win32' ? 'profile/logs/main.log' : 'Library/Logs/Desktop Lappland/main.log';
+    const logs = fs.readFileSync(path.join(profile,logPath),'utf8');
     assert.doesNotMatch(logs,/reminder:error|process:unhandledRejection|process:uncaughtException/);
     console.log('PASS: cold pet creation, long details, same-time reminder queue, no renderer or delivery errors.');
   } finally {

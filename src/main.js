@@ -1,12 +1,16 @@
 const { app, BrowserWindow, ipcMain, screen, Menu, Tray, nativeTheme } = require("electron");
 const fs = require("node:fs");
+const { once } = require("node:events");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { createReminderService } = require('./reminder-service');
 const { createReminderWindow } = require('./reminder-window');
+const { managerWindowBounds, managerContentZoom, fitManagerBounds, roundedPetMenuShape } = require('./windows-window');
 
-const logDir = path.join(os.homedir(), "Library", "Logs", "Desktop Lappland");
+const logDir = process.platform === 'win32'
+  ? path.join(app.getPath('userData'), 'logs')
+  : path.join(os.homedir(), "Library", "Logs", "Desktop Lappland");
 const logFile = path.join(logDir, "main.log");
 
 function writeLog(message, details) {
@@ -47,6 +51,8 @@ const operators = createOperatorCatalog(path.join(__dirname, '..'), getResourceD
 let managerWindow;
 let petWindow;
 let petMenuWindow;
+let petMenuReady = false;
+let pendingMenuPosition;
 let tray;
 let reminderPresenter;
 let reminderCheckTimer;
@@ -74,7 +80,15 @@ let petAlwaysOnTop = appPreferences.petAlwaysOnTop;
 function preferencesSnapshot() {
   return { ...appPreferences, hasSavedPreferences, resolvedAppearance: nativeTheme.shouldUseDarkColors ? "dark" : "light" };
 }
+// Native backing color matches --wb-surface before Chromium presents a frame.
+function petMenuSurfaceColor() {
+  return nativeTheme.shouldUseDarkColors ? "#252525" : "#fcf9f5";
+}
+
 function broadcastPreferences() {
+  if (isWindows && petMenuWindow && !petMenuWindow.isDestroyed()) {
+    petMenuWindow.setBackgroundColor(petMenuSurfaceColor());
+  }
   for (const win of BrowserWindow.getAllWindows()) win.webContents.send("app:preferences", preferencesSnapshot());
 }
 function saveAppPreferences(update) {
@@ -155,9 +169,20 @@ function sendPetSelection() {
 
 async function showPetReminder(reminder) {
   if (isQuitting) throw new Error('Application is closing');
-  createPetWindow(reminder.operatorId || selectedOperatorId, reminder.actionId || selectedActionId);
+  const started = performance.now();
+  const coldPet = !petWindow || petWindow.isDestroyed();
+  const due = Date.parse(`${reminder.date}T${reminder.time}:00`);
+  writeLog('reminder:requested', {id:reminder.id, coldPet, dueLagMs:Number.isFinite(due) ? Date.now() - due : undefined});
+  const operator = reminder.operatorId || selectedOperatorId;
+  const action = reminder.actionId || selectedActionId;
+  if (coldPet || operator !== selectedOperatorId || action !== selectedActionId) {
+    createPetWindow(operator, action);
+  } else if (!petWindow.isVisible() || petWindow.isMinimized()) {
+    if (petWindow.isMinimized()) petWindow.restore();
+    petWindow.showInactive();
+  }
   await reminderPresenter.show(reminder);
-  writeLog('reminder:shown', {id:reminder.id,time:reminder.time});
+  writeLog('reminder:shown', {id:reminder.id, time:reminder.time, waitMs:Math.round(performance.now() - started)});
 }
 
 function applyPetAlwaysOnTop() {
@@ -277,10 +302,24 @@ function getPetMenuPosition(petBodyBounds = fallbackPetBodyBounds) {
   };
 }
 
-function hidePetMenuWindow() {
-  if (petMenuWindow && !petMenuWindow.isDestroyed()) {
+function hidePetMenuWindow(reason = "dismiss") {
+  pendingMenuPosition = null;
+  if (petMenuWindow && !petMenuWindow.isDestroyed() && petMenuWindow.isVisible()) {
     petMenuWindow.hide();
+    if (isWindows) writeLog("pet-menu:hide", reason);
   }
+}
+
+function dismissMenuOnOutsideFocus() {
+  const menu = petMenuWindow;
+  if (!menu || menu.isDestroyed() || (!pendingMenuPosition && !menu.isVisible())) return;
+  // blur precedes focus on the destination window. A press on the pet is
+  // internal to this pair, even before its contextmenu event has arrived.
+  setImmediate(() => {
+    if (menu !== petMenuWindow || menu.isDestroyed()) return;
+    const focused = BrowserWindow.getFocusedWindow();
+    if (focused !== menu && focused !== petWindow) hidePetMenuWindow("outside-focus");
+  });
 }
 
 function attachWindowDiagnostics(windowRef, label) {
@@ -317,50 +356,85 @@ function attachWindowDiagnostics(windowRef, label) {
   });
 }
 
+function revealPetMenu() {
+  if (!petMenuReady || !pendingMenuPosition) return;
+  const {x, y} = pendingMenuPosition;
+  pendingMenuPosition = null;
+  const keepPetFocus = isWindows && petWindow?.isFocused();
+  if (petMenuWindow.isVisible()) {
+    if (!keepPetFocus && !petMenuWindow.isFocused()) petMenuWindow.focus();
+    return;
+  }
+  const [previousX, previousY] = petMenuWindow.getPosition();
+  if (previousX !== x || previousY !== y) petMenuWindow.setPosition(x, y, false);
+  if (keepPetFocus) petMenuWindow.showInactive();
+  else petMenuWindow.show();
+  if (isWindows) writeLog("pet-menu:show", {x, y, keepPetFocus});
+}
+
+function preparePetMenuWindow(position) {
+  if (!position || (petMenuWindow && !petMenuWindow.isDestroyed())) return;
+  const menu = new BrowserWindow({
+    ...position,
+    title: "Desktop Pet Menu",
+    // Keep the popup above its pet throughout Windows activation changes.
+    ...(isWindows ? {parent: petWindow, thickFrame: false} : {}),
+    width: petMenuBounds.width,
+    height: petMenuBounds.height,
+    frame: false,
+    transparent: !isWindows,
+    resizable: false,
+    hasShadow: false,
+    alwaysOnTop: petAlwaysOnTop,
+    skipTaskbar: true,
+    show: false,
+    backgroundColor: isWindows ? petMenuSurfaceColor() : "#00000000",
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js")
+    }
+  });
+
+  if (isWindows) {
+    // Chromium converts this region to device pixels for the current display.
+    // Reapply after moving the hidden menu to a different DPI, before showing it.
+    let shapeScale;
+    const updateShape = () => {
+      const scale = screen.getDisplayMatching(menu.getBounds()).scaleFactor;
+      if (shapeScale === scale) return;
+      menu.setShape(roundedPetMenuShape(petMenuBounds.width, petMenuBounds.height));
+      shapeScale = scale;
+    };
+    updateShape();
+    menu.on("move", updateShape);
+    screen.on("display-metrics-changed", updateShape);
+    menu.once("closed", () => screen.removeListener("display-metrics-changed", updateShape));
+  }
+  petMenuWindow = menu;
+  petMenuReady = false;
+  menu.on("blur", dismissMenuOnOutsideFocus);
+  menu.on("closed", () => {
+    if (petMenuWindow !== menu) return;
+    petMenuWindow = null;
+    petMenuReady = false;
+    pendingMenuPosition = null;
+  });
+  attachWindowDiagnostics(menu, "pet-menu");
+  // Reveal only after Electron has a frame and the menu has its actions and theme.
+  Promise.all([once(menu, 'ready-to-show'), once(menu.webContents.ipc, 'pet:menu-ready')]).then(() => {
+    if (petMenuWindow !== menu || menu.isDestroyed()) return;
+    petMenuReady = true;
+    revealPetMenu();
+  });
+  menu.loadFile(path.join(__dirname, "pet-menu", "menu.html")).catch(error => {
+    writeLog("pet-menu:load-error", error.message);
+    if (!menu.isDestroyed()) menu.destroy();
+  });
+}
+
 function showPetMenuWindow(petBodyBounds) {
-  const position = getPetMenuPosition(petBodyBounds);
-  if (!position) {
-    return;
-  }
-
-  if (!petMenuWindow || petMenuWindow.isDestroyed()) {
-    petMenuWindow = new BrowserWindow({
-      width: petMenuBounds.width,
-      height: petMenuBounds.height,
-      frame: false,
-      transparent: true,
-      resizable: false,
-      hasShadow: false,
-      alwaysOnTop: petAlwaysOnTop,
-      skipTaskbar: true,
-      show: false,
-      backgroundColor: "#00000000",
-      webPreferences: {
-        preload: path.join(__dirname, "preload.js")
-      }
-    });
-
-    petMenuWindow.on("blur", hidePetMenuWindow);
-    petMenuWindow.on("closed", () => {
-      petMenuWindow = null;
-    });
-    attachWindowDiagnostics(petMenuWindow, "pet-menu");
-    petMenuWindow.loadFile(path.join(__dirname, "pet-menu", "menu.html"));
-  }
-
-  const showMenu = () => {
-    sendPetSelection();
-    petMenuWindow.setPosition(position.x, position.y, false);
-    petMenuWindow.show();
-    petMenuWindow.focus();
-  };
-
-  if (petMenuWindow.webContents.isLoading()) {
-    petMenuWindow.webContents.once("did-finish-load", showMenu);
-    return;
-  }
-
-  showMenu();
+  pendingMenuPosition = getPetMenuPosition(petBodyBounds);
+  preparePetMenuWindow(pendingMenuPosition);
+  revealPetMenu();
 }
 
 function sendManagerDetailRequest() {
@@ -384,11 +458,47 @@ function createManagerWindow() {
     minHeight: 740,
     title: "Lappy",
     backgroundColor: "#f4f4f4",
-    ...(isWindows ? { icon: getAppIconPath() } : {}),
+    ...(isWindows ? {
+      ...managerWindowBounds(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea),
+      icon: getAppIconPath()
+    } : {}),
     webPreferences: {
       preload: path.join(__dirname, "preload.js")
     }
   });
+
+  if (isWindows) {
+    const window = managerWindow;
+    window.setMenu(null);
+    const fitContent = () => {
+      const [width, height] = window.getContentSize();
+      if (width > 0 && height > 0) window.webContents.setZoomFactor(managerContentZoom(width, height));
+    };
+    const fitToDisplay = () => {
+      if (window.isDestroyed() || window.isMinimized()) return;
+      const bounds = window.getBounds();
+      const {minWidth, minHeight, ...next} = fitManagerBounds(bounds, screen.getDisplayMatching(bounds).workArea);
+      const minimum = window.getMinimumSize();
+      if (minimum[0] !== minWidth || minimum[1] !== minHeight) window.setMinimumSize(minWidth, minHeight);
+      if (!window.isMaximized() && !window.isFullScreen() && Object.keys(next).some(key => next[key] !== bounds[key])) {
+        window.setBounds(next);
+      }
+      fitContent();
+    };
+    window.on('resize', fitContent);
+    window.on('moved', fitToDisplay);
+    window.on('show', fitToDisplay);
+    window.on('restore', fitToDisplay);
+    window.on('unmaximize', fitToDisplay);
+    window.webContents.on('did-finish-load', fitContent);
+    screen.on('display-metrics-changed', fitToDisplay);
+    screen.on('display-removed', fitToDisplay);
+    window.once('closed', () => {
+      screen.removeListener('display-metrics-changed', fitToDisplay);
+      screen.removeListener('display-removed', fitToDisplay);
+    });
+    fitContent();
+  }
 
   managerWindow.on("close", (event) => {
     if (isWindows && !isQuitting) {
@@ -449,6 +559,7 @@ function createWindowsTray() {
 
   tray = new Tray(getAppIconPath());
   tray.setToolTip("Lappy");
+  tray.on('double-click', showManagerWindow);
   tray.setContextMenu(Menu.buildFromTemplate([
     {
       label: "打开主面板",
@@ -496,13 +607,34 @@ function createPetWindow(operatorId = selectedOperatorId, actionId = selectedAct
 
   applyPetAlwaysOnTop();
   petWindow.on("resize", enforceWindowsPetSize);
+  petWindow.on("blur", dismissMenuOnOutsideFocus);
   petWindow.on("closed", () => {
     writeLog("pet:closed");
     stopPetDragTimer();
-    hidePetMenuWindow();
+    hidePetMenuWindow("pet-closed");
+    if (isWindows && petMenuWindow && !petMenuWindow.isDestroyed()) petMenuWindow.destroy();
     petWindow = null;
     sendPetSelection();
   });
+  if (isWindows) {
+    const owner = petWindow;
+    // Pointer opens keep focus in the pet. Tab still enters the card and Escape dismisses it.
+    owner.webContents.on("before-input-event", (event, input) => {
+      const menu = petMenuWindow;
+      if (input.type !== "keyDown" || !menu || menu.isDestroyed() || !menu.isVisible()) return;
+      if (input.key === "Escape") {
+        event.preventDefault();
+        hidePetMenuWindow("escape");
+      } else if (input.key === "Tab") {
+        event.preventDefault();
+        menu.focus();
+        menu.webContents.sendInputEvent({type: "keyDown", keyCode: "Tab", modifiers: input.shift ? ["shift"] : []});
+      }
+    });
+    owner.webContents.once("did-finish-load", () => {
+      if (!isQuitting && petWindow === owner && !owner.isDestroyed()) preparePetMenuWindow(getPetMenuPosition());
+    });
+  }
   attachWindowDiagnostics(petWindow, "pet");
   petWindow.loadFile(path.join(__dirname, "pet", "pet.html"), {
     query: { operator: selectedOperatorId, action: selectedActionId }
@@ -513,9 +645,11 @@ function createPetWindow(operatorId = selectedOperatorId, actionId = selectedAct
 
 app.whenReady().then(() => {
   if (!gotSingleInstanceLock) return;
+  if (isWindows) app.setAppUserModelId('com.caoshiqi.desktoplappland');
   writeLog("app:ready");
   reminderPresenter = createReminderWindow({
     getPetWindow: () => petWindow,
+    fallbackPetBodyBounds,
     getAlwaysOnTop: () => petAlwaysOnTop,
     preload: path.join(__dirname, 'preload.js')
   });

@@ -21,11 +21,8 @@
     };
   }
 
-  function renderArtwork(element, operator) {
+  async function renderArtwork(element, operator) {
     if (!element.layoutArtwork) {
-      const image = document.createElement('img');
-      image.alt = '';
-      element.append(image);
       const home = element.classList.contains('home-art');
       const view = element.closest('.view');
       const heading = view.querySelector(home ? '.home-heading' : '.detail-heading');
@@ -33,6 +30,8 @@
       const rightPanel = home ? view.querySelector('.today-panel') : null;
       const scroll = home ? null : view.querySelector('.detail-scroll');
       element.layoutArtwork = () => {
+        const image = element.firstElementChild;
+        if (!image) return;
         const canvas = element.getBoundingClientRect();
         if (!canvas.width || !canvas.height) return;
         const headingRect = heading.getBoundingClientRect();
@@ -49,11 +48,34 @@
       const observer = new ResizeObserver(element.layoutArtwork);
       for (const target of [element, heading, lowerPanel, rightPanel, scroll].filter(Boolean)) observer.observe(target);
     }
-    element.artworkComposition = operator.artworkMissing
-      ? { ...fallback, focus: [0, 0, 1, 1] }
-      : operator.artworkComposition || fallback;
-    element.querySelector('img').src = operator.artworkSrc;
-    element.classList.toggle('artwork-missing', operator.artworkMissing);
+    const source = operator.artworkSrc;
+    if (element.pendingArtwork?.src === source) return;
+    // Selecting the displayed slot again also cancels a slower pending switch.
+    element.pendingArtwork = null;
+    if (element.firstElementChild?.src === source) {
+      element.layoutArtwork();
+      return;
+    }
+
+    const image = new Image();
+    image.alt = '';
+    image.src = source;
+    element.pendingArtwork = image;
+    let missing = operator.artworkMissing;
+    try {
+      await image.decode();
+    } catch {
+      if (element.pendingArtwork !== image) return;
+      missing = true;
+      image.src = './assets/operator-placeholder.svg';
+      await image.decode().catch(() => {});
+    }
+    if (element.pendingArtwork !== image) return;
+    element.pendingArtwork = null;
+    // Commit pixels, placement and placeholder styling in the same frame.
+    element.artworkComposition = missing ? { ...fallback, focus: [0, 0, 1, 1] } : operator.artworkComposition || fallback;
+    element.replaceChildren(image);
+    element.classList.toggle('artwork-missing', missing);
     element.layoutArtwork();
   }
   if (typeof module !== 'undefined') module.exports = { composeArtwork };
