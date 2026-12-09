@@ -2,15 +2,21 @@
 
 让干员陪你待在桌面上。Lappy 是一款《明日方舟》主题桌面陪伴应用，提供干员与时装选择、日程提醒和专注计时。
 
-**[下载 Mac 版](https://github.com/iamcaoshiqi/LAPPY/releases/latest)** · [更新记录](https://github.com/iamcaoshiqi/LAPPY/releases) · [反馈问题](https://github.com/iamcaoshiqi/LAPPY/issues)
+**[下载 Windows 版（x64）](https://github.com/iamcaoshiqi/LAPPY/releases/download/win-v0.1.33-r1/Lappy-0.1.33-Setup-x64.exe)** · **[下载 Mac 版](https://github.com/iamcaoshiqi/LAPPY/releases/tag/v0.1.30)** · [更新记录](https://github.com/iamcaoshiqi/LAPPY/releases) · [反馈问题](https://github.com/iamcaoshiqi/LAPPY/issues)
 
 ![Lappy 首页](docs/images/home.png)
 
 ## 下载与安装
 
-当前版本为 **0.1.30**，适用于 **Apple 芯片 Mac（M1、M2、M3、M4 等）**。安装包已通过 Apple 公证并贴票。
+### Windows（x64）
 
-1. 打开[下载页面](https://github.com/iamcaoshiqi/LAPPY/releases/latest)，下载 `Lappy-0.1.30-arm64.dmg`。
+下载 [Lappy 0.1.33 安装包](https://github.com/iamcaoshiqi/LAPPY/releases/download/win-v0.1.33-r1/Lappy-0.1.33-Setup-x64.exe)，双击运行并按提示安装。此版本未签名，Windows 可能会显示「未知发布者」。
+
+### macOS（Apple 芯片）
+
+Mac 版为 **0.1.30**，适用于 **Apple 芯片 Mac（M1、M2、M3、M4 等）**。安装包已通过 Apple 公证并贴票。
+
+1. 打开[下载页面](https://github.com/iamcaoshiqi/LAPPY/releases/tag/v0.1.30)，下载 `Lappy-0.1.30-arm64.dmg`。
 2. 双击 DMG，将 `Lappy.app` 拖入「应用程序」。
 3. 从「应用程序」打开 Lappy；首次启动时确认 macOS 的打开提示。
 
