@@ -8,17 +8,19 @@ const { resolveHomeOperator } = require('../src/renderer/operator-selection');
 const root = path.resolve(__dirname, '..');
 const catalog = createOperatorCatalog(root);
 test('retains catalog identities and maps available playback and artwork', () => {
-  assert.equal(catalog.length, 21);
-  assert.equal(new Set(catalog.map(op => op.id)).size, 21);
+  assert.equal(catalog.length, 27);
+  assert.equal(new Set(catalog.map(op => op.id)).size, catalog.length);
   for (const op of catalog) {
     assert.equal(op.resourceOperatorId, op.id);
     assert.equal(op.artworkMissing, false);
+    assert.ok(op.artworkComposition?.home && op.artworkComposition.detail, op.id);
     assert.equal(op.resourceNotice, '');
     assert.equal(op.actions.length, 4);
     for (const src of [op.artworkSrc, op.portraitSrc, op.largeSrc, op.bannerSrc, ...op.actions.flatMap(a => [a.src,a.previewSrc])]) {
       assert.ok(fs.statSync(fileURLToPath(src)).size > 0, src);
     }
     for (const action of op.actions) {
+      assert.ok(action.previewLayout?.width > 0 && action.previewLayout.height > 0, op.id);
       assert.equal(path.basename(path.dirname(fileURLToPath(action.src))).toLowerCase(), op.id);
       assert.ok(path.basename(fileURLToPath(action.src)).startsWith(`${op.name}-${op.skin === 'default' ? '默认' : op.skin}-基建-`));
       assert.equal(fileURLToPath(action.previewSrc), path.join(root, '资源', 'UI', '动作', op.id, `${action.id}.png`));

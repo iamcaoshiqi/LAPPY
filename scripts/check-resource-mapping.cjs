@@ -21,8 +21,8 @@ fs.writeFileSync(bootstrap, `const {app}=require('electron');require('node:os').
     await page.waitForSelector('.home-portrait');
     const { operators } = await page.evaluate(() => window.desktopPet.getOperators());
     const mapped = operators.filter(op => !op.resourceNotice);
-    assert.equal(operators.length, 21);
-    assert.equal(mapped.length, 21);
+    assert.equal(operators.length, require('../src/data/operator-catalog.json').entries.length);
+    assert.equal(mapped.length, operators.length);
     assert.ok(mapped.every(op => op.resourceOperatorId === op.id && !op.artworkMissing));
     const loaded = await page.evaluate(async operators => {
       const results = [];
@@ -61,7 +61,7 @@ fs.writeFileSync(bootstrap, `const {app}=require('electron');require('node:os').
       }
       return results;
     }, mapped);
-    assert.equal(loaded.length, 84);
+    assert.equal(loaded.length, operators.length * 4);
     fs.writeFileSync(path.join(output, 'video-loads.json'), JSON.stringify(loaded, null, 2));
     assert.ok(loaded.every(row => row.width > 0 && row.height > 0 && row.visible > 0));
     const opaqueVideos = loaded.filter(row => !row.transparent).map(({ id, action }) => ({ id, action }));
@@ -87,7 +87,7 @@ fs.writeFileSync(bootstrap, `const {app}=require('electron');require('node:os').
       }, op.actions[0].src);
       assert.equal(await page.locator('#detail-resource-notice').isVisible(), false);
       assert.ok((await page.locator('#preview-video').getAttribute('src')).toLowerCase().includes(`/${id}/`));
-      assert.equal(await page.locator('#operator-banner img').getAttribute('src'), op.artworkSrc);
+      await page.waitForFunction(src => document.querySelector('#operator-banner img')?.currentSrc === src, op.artworkSrc);
       for (const action of op.actions) {
         assert.equal(await page.locator(`.asset-row[data-action-id="${action.id}"] img`).getAttribute('src'), action.previewSrc);
         await page.locator(`.asset-row[data-action-id="${action.id}"]`).click();
@@ -113,11 +113,11 @@ fs.writeFileSync(bootstrap, `const {app}=require('electron');require('node:os').
       await page.locator('#back-to-list').click();
       console.log(`PASS: ${id} images, 4 detail previews and 4 desktop pet actions.`);
     }
-    assert.equal(images.length, 126);
-    assert.equal(petChecks.length, 84);
+    assert.equal(images.length, operators.length * 6);
+    assert.equal(petChecks.length, operators.length * 4);
     assert.deepEqual(errors, []);
     fs.writeFileSync(path.join(output, 'results.json'), JSON.stringify({ mappingPassed: true, mappedOperators: mapped.map(op => op.id), loaded, images, petChecks, errors, opaqueVideos }, null, 2));
-    console.log('PASS: 21 mapped operators, 84 playable videos, 126 images, 84 detail and desktop pet action switches; no placeholders or page errors.');
+    console.log('PASS: all mapped operators, playable videos, images, detail and desktop pet action switches; no placeholders or page errors.');
     assert.deepEqual(opaqueVideos, [], 'transparent-background acceptance: source videos still need replacement');
   } finally {
     await app.close();

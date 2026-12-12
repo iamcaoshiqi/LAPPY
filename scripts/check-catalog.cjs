@@ -19,12 +19,12 @@ fs.writeFileSync(bootstrap, `const {app}=require('electron');require('node:os').
     page.on('pageerror', error => errors.push(error.message));
     await page.waitForSelector('.home-portrait');
     const data = await page.evaluate(() => window.desktopPet.getOperators());
-    assert.equal(data.operators.length, 21);
+    assert.equal(data.operators.length, snapshot.entries.length);
     assert.deepEqual(data.operators.map(op => op.id), snapshot.entries.map(op => op.id));
     await page.locator('.nav-item[data-view="operator"]').click();
     for (const mode of ['large', 'avatar']) {
       await page.locator(`#${mode}-list-mode`).click();
-      assert.equal(await page.locator('.operator-card').count(), 21);
+      assert.equal(await page.locator('.operator-card').count(), snapshot.entries.length);
       if(mode==='avatar') assert.equal(await page.locator('[data-operator-id="lappland"] .operator-art img').evaluate(img=>getComputedStyle(img).transform),'none','avatar portrait must not inherit full-art cropping');
       for (const entry of snapshot.entries) {
         const card = page.locator(`.operator-card[data-operator-id="${entry.id}"]`);
@@ -40,7 +40,7 @@ fs.writeFileSync(bootstrap, `const {app}=require('electron');require('node:os').
       await page.getByRole('button',{name:'全部',exact:true}).click();
     }
     await page.locator('#large-list-mode').click();
-    for (const [query,id] of [['寰宇独奏','amiya_skin_hydz'],['clementia','clementia'],['典雅噩兆','lappland_skin_ezdy'],["Wis'adel",'wisadel']]) {
+    for (const [query,id] of [['幻梦奇境','kichisei_skin_hmqj'],['寰宇独奏','amiya_skin_hydz'],['clementia','clementia'],['典雅噩兆','lappland_skin_ezdy'],["Wis'adel",'wisadel']]) {
       await page.locator('#operator-search').fill(query);
       assert.equal(await page.locator('.operator-card').count(), 1, `search ${query}/${id}`);
       assert.equal(await page.locator('.operator-card').getAttribute('data-operator-id'), id);
@@ -49,7 +49,7 @@ fs.writeFileSync(bootstrap, `const {app}=require('electron');require('node:os').
     assert.equal(await page.locator('.operator-card').count(),0);
     assert.equal(await page.locator('#operator-grid .empty-state').isVisible(),true);
     await page.locator('.empty-state button').click();
-    assert.equal(await page.locator('.operator-card').count(),21);
+    assert.equal(await page.locator('.operator-card').count(),snapshot.entries.length);
     assert.deepEqual(await page.locator('#category-tabs button').allTextContents(), ['全部','先锋','近卫','狙击','重装','医疗','辅助','术士','特种']);
 
     for (const [width,height] of [[1487,1058],[1020,740]]) {
@@ -107,6 +107,6 @@ fs.writeFileSync(bootstrap, `const {app}=require('electron');require('node:os').
     await pet.waitForURL('**/pet/pet.html?**');
     await pet.waitForFunction(()=>document.querySelector('video')?.readyState>=2);
     assert.deepEqual(errors,[]);
-    console.log('PASS: 21 identities; both list modes; default/skin labels; name/skin/ID search; all eight profession filters; no unclassified entries; 21 detail pages; 4 real videos; skin pet selection; light/dark at 2 sizes; no page errors.');
+    console.log('PASS: all identities; both list modes; default/skin labels; name/skin/ID search; all eight profession filters; no unclassified entries; all detail pages; 4 real videos; skin pet selection; light/dark at 2 sizes; no page errors.');
   } finally { await app.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

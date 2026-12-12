@@ -98,7 +98,7 @@ try {
   await page.locator('#operator-search').fill('');
   await page.screenshot({path:outputDir+`/browse-${theme}.png`});
   await page.locator('#avatar-list-mode').click();
-  assert.equal(await page.locator('.operator-card').count(),21);
+  assert.equal(await page.locator('.operator-card').count(),require('../src/data/operator-catalog.json').entries.length);
   await page.locator('#large-list-mode').click();
   await page.locator('.operator-card[data-operator-id="lappland"]').click();
   await page.waitForFunction(()=>[...document.querySelectorAll('#asset-list img')].every(img=>img.complete&&img.naturalWidth>0));

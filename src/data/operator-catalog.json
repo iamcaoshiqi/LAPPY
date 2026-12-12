@@ -149,8 +149,51 @@
       "name": "凛御银灰",
       "skin": "default",
       "introduction": "别来无恙，我的盟友。"
+    },
+    {
+      "id": "talulah",
+      "category": "近卫",
+      "name": "塔露拉",
+      "skin": "default",
+      "introduction": "看着我吧，看我会走向何处。"
+    },
+    {
+      "id": "kichisei",
+      "category": "狙击",
+      "name": "吉星",
+      "skin": "default",
+      "introduction": "哎呀，你来得正好，我现在正准备溜出去喝点东西……你去吗？"
+    },
+    {
+      "id": "kichisei_skin_hmqj",
+      "category": "狙击",
+      "name": "吉星",
+      "skin": "幻梦奇境",
+      "introduction": "哎呀，你来得正好，我现在正准备溜出去喝点东西……你去吗？"
+    },
+    {
+      "id": "kaltsit_esperanta",
+      "category": "医疗",
+      "name": "凯尔希·思衡托",
+      "skin": "default",
+      "introduction": "也许我们能够看到那个属于所有人的未来。"
+    },
+    {
+      "id": "mokoto_yuki",
+      "category": "特种",
+      "name": "结城理",
+      "skin": "default",
+      "introduction": "老师好……不，博士，你好。"
+    },
+    {
+      "id": "aphrissa",
+      "category": "术士",
+      "name": "谬因",
+      "skin": "default",
+      "introduction": "你会是那个特殊的样本吗？"
     }
   ],
   "introductionFetchedAt": "2026-11-29",
-  "categoryFetchedAt": "2026-12-03"
+  "categoryFetchedAt": "2026-12-03",
+  "additionalEntriesFetchedAt": "2026-12-12"
 }

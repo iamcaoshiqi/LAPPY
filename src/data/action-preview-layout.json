@@ -712,5 +712,209 @@
       "width": 550,
       "height": 519
     }
+  },
+  "talulah": {
+    "relax": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 249,
+      "top": 356,
+      "width": 366,
+      "height": 430
+    },
+    "sit": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 262,
+      "top": 485,
+      "width": 351,
+      "height": 395
+    },
+    "sleep": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 239,
+      "top": 582,
+      "width": 468,
+      "height": 242
+    },
+    "interact": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 260,
+      "top": 360,
+      "width": 360,
+      "height": 424
+    }
+  },
+  "kichisei": {
+    "relax": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 323,
+      "top": 365,
+      "width": 269,
+      "height": 423
+    },
+    "sit": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 358,
+      "top": 484,
+      "width": 311,
+      "height": 434
+    },
+    "sleep": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 268,
+      "top": 586,
+      "width": 461,
+      "height": 210
+    },
+    "interact": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 324,
+      "top": 360,
+      "width": 296,
+      "height": 428
+    }
+  },
+  "kichisei_skin_hmqj": {
+    "relax": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 324,
+      "top": 346,
+      "width": 324,
+      "height": 441
+    },
+    "sit": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 344,
+      "top": 495,
+      "width": 302,
+      "height": 423
+    },
+    "sleep": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 256,
+      "top": 592,
+      "width": 448,
+      "height": 236
+    },
+    "interact": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 288,
+      "top": 336,
+      "width": 388,
+      "height": 451
+    }
+  },
+  "kaltsit_esperanta": {
+    "relax": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 373,
+      "top": 363,
+      "width": 243,
+      "height": 423
+    },
+    "sit": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 381,
+      "top": 486,
+      "width": 226,
+      "height": 408
+    },
+    "sleep": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 265,
+      "top": 624,
+      "width": 423,
+      "height": 183
+    },
+    "interact": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 83,
+      "top": 158,
+      "width": 834,
+      "height": 630
+    }
+  },
+  "mokoto_yuki": {
+    "relax": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 400,
+      "top": 383,
+      "width": 189,
+      "height": 404
+    },
+    "sit": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 424,
+      "top": 525,
+      "width": 210,
+      "height": 392
+    },
+    "sleep": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 307,
+      "top": 638,
+      "width": 394,
+      "height": 164
+    },
+    "interact": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 405,
+      "top": 381,
+      "width": 192,
+      "height": 406
+    }
+  },
+  "aphrissa": {
+    "relax": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 278,
+      "top": 335,
+      "width": 363,
+      "height": 452
+    },
+    "sit": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 293,
+      "top": 453,
+      "width": 406,
+      "height": 453
+    },
+    "sleep": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 244,
+      "top": 500,
+      "width": 462,
+      "height": 316
+    },
+    "interact": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 233,
+      "top": 329,
+      "width": 533,
+      "height": 459
+    }
   }
 }

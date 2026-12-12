@@ -91,7 +91,7 @@ fs.writeFileSync(bootstrap, `const {app}=require('electron');require('node:os').
     await page.locator('.nav-item[data-view="home"]').click();
     assert.ok(await page.locator('#preview-video').evaluate(video => video.paused), 'leaving detail stops playback');
     assert.deepEqual(errors, []);
-    console.log('PASS: large home/detail artwork, fixed background during UI scroll, light/dark at 2 sizes, 84 in-card videos and crop alignment, rapid switching, keyboard, retry and pause on exit.');
+    console.log('PASS: large home/detail artwork, fixed background during UI scroll, light/dark at 2 sizes, all in-card videos and crop alignment, rapid switching, keyboard, retry and pause on exit.');
   } finally {
     await app.close();
     fs.rmSync(temp, { recursive: true, force: true });

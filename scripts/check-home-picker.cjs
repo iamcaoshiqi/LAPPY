@@ -68,7 +68,7 @@ fs.writeFileSync(bootstrap,`const {app}=require('electron');require('os').homedi
    await page.locator('[data-capture="home-picker"]').screenshot({path:path.join(output,`module-${theme}.png`),animations:'disabled'});
    await page.locator('#home-browse').click();
    await page.waitForSelector('#home-picker[open]');
-   assert.equal(await page.locator('.home-picker-choice').count(),21);
+   assert.equal(await page.locator('.home-picker-choice').count(),entries.length);
    await page.screenshot({path:path.join(output,`popup-${theme}.png`),animations:'disabled'});
    const bounds=await page.locator('#home-picker').boundingBox();
    assert.ok(bounds.x>=0&&bounds.y>=0&&bounds.x+bounds.width<=1020&&bounds.y+bounds.height<=708);
@@ -151,6 +151,6 @@ fs.writeFileSync(bootstrap,`const {app}=require('electron');require('os').homedi
   await page.keyboard.press('Escape');
    await page.waitForFunction(()=>!document.querySelector('#home-picker').open && document.querySelector('#home-browse').getAttribute('aria-expanded')==='false');
   assert.deepEqual(errors,[]);
-  console.log('PASS: first four catalog entries; all four slots replace independently; repeated and duplicate choices retain positions; reload and legacy history; pointer/keyboard selection; 21 searchable operators; skin search; popup bounds/focus; both themes; reduced motion; no page errors.');
+  console.log('PASS: first four catalog entries; all four slots replace independently; repeated and duplicate choices retain positions; reload and legacy history; pointer/keyboard selection; all operators searchable; skin search; popup bounds/focus; both themes; reduced motion; no page errors.');
  }finally{await app.close();fs.rmSync(profile,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1});

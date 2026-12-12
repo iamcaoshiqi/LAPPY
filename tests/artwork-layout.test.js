@@ -5,6 +5,41 @@ const { composeArtwork } = require('../src/renderer/artwork-layout');
 const focalBounds = [0.37, 0.35, 0.59, 0.70];
 const layout = { scale: 1.12, x: 0.52, y: 0.48 };
 
+test('Aphrissa keeps the approved full-scene framing on the 1332 × 864 home page', () => {
+  const { focus, home } = require('../src/data/artwork-layout.json').aphrissa;
+  // Collapsed sidebar. The artwork canvas starts 78px from the window's left edge.
+  const gap = { x: 374, y: 68, width: 478, height: 495 };
+  const frame = composeArtwork(1242, 864, gap, focus, home);
+  assert.ok(Math.abs(frame.size - 1350) < 1);
+  assert.ok(Math.abs(78 + frame.left + frame.size * 0.515 - 700) < 1);
+  assert.ok(Math.abs(frame.top + frame.size * 0.204 - 78) < 1);
+});
+
+test('Talulah leaves the dragon visible above reminders and keeps the face clear of the cards', () => {
+  const { focus, home } = require('../src/data/artwork-layout.json').talulah;
+  const gap = { x: 374, y: 68, width: 478, height: 495 };
+  const frame = composeArtwork(1242, 864, gap, focus, home);
+  assert.ok(home.fullScene && frame.size >= 1500);
+  const faceX = frame.left + 0.465 * frame.size;
+  const faceY = frame.top + 0.505 * frame.size;
+  assert.ok(faceX > gap.x && faceX < gap.x + gap.width);
+  assert.ok(faceY > gap.y && faceY < gap.y + gap.height);
+  const dragonY = frame.top + 0.395 * frame.size;
+  assert.ok(dragonY > 60 && dragonY < 109);
+});
+
+test('Kaltsit keeps her full figure above the home cards and the mechanical head in view', () => {
+  const { focus, home } = require('../src/data/artwork-layout.json').kaltsit_esperanta;
+  const gap = { x: 374, y: 68, width: 478, height: 495 };
+  const frame = composeArtwork(1242, 864, gap, focus, home);
+  assert.ok(home.fullScene && frame.size >= 1200);
+  const faceX = frame.left + 0.508 * frame.size;
+  assert.ok(faceX > gap.x && faceX < gap.x + gap.width);
+  assert.ok(frame.top + 0.745 * frame.size < 577);
+  const mechanicalHeadY = frame.top + 0.32 * frame.size;
+  assert.ok(mechanicalHeadY > 0 && mechanicalHeadY < 109);
+});
+
 test('large artwork bleeds beyond the UI gap while the focal subject stays unobstructed', () => {
   const gap = { x: 290, y: 60, width: 300, height: 360 };
   const result = composeArtwork(840, 700, gap, focalBounds, layout);

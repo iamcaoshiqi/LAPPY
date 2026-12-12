@@ -8,7 +8,7 @@
   };
 
   function composeArtwork(width, height, gap, focus, placement) {
-    const [left, top, right, bottom] = focus;
+    const [left, top, right, bottom] = placement.focus ?? focus;
     const size = Math.min(
       Math.max(width, height) * placement.scale,
       gap.width / (right - left),
@@ -43,7 +43,14 @@
         const composition = element.artworkComposition;
         const placement = composition[home ? 'home' : 'detail'];
         const frame = composeArtwork(canvas.width, canvas.height, gap, composition.focus, placement);
-        Object.assign(image.style, { width: `${frame.size}px`, height: `${frame.size}px`, left: `${frame.left}px`, top: `${frame.top}px` });
+        // Fade busy scenery at the actual UI boundaries as the window resizes.
+        if (composition.softEdges && !placement.fullScene) {
+          element.style.setProperty('--art-left', `${gap.x}px`);
+          element.style.setProperty('--art-right', `${gap.x + gap.width}px`);
+          element.style.setProperty('--art-bottom', `${gap.y + gap.height}px`);
+        }
+        const bounds = { width: `${frame.size}px`, height: `${frame.size}px`, left: `${frame.left}px`, top: `${frame.top}px` };
+        for (const layer of element.children) Object.assign(layer.style, bounds);
       };
       const observer = new ResizeObserver(element.layoutArtwork);
       for (const target of [element, heading, lowerPanel, rightPanel, scroll].filter(Boolean)) observer.observe(target);
@@ -83,6 +90,19 @@
       ? { ...fallback, focus: [0, 0, 1, 1] }
       : operator.artworkComposition || fallback;
     element.replaceChildren(image);
+    const fullScene = element.classList.contains('home-art') && !!element.artworkComposition.home.fullScene;
+    const sky = fullScene && operator.id === 'aphrissa';
+    if (sky) {
+      // Keep the original sky behind the feathered edge, aligned with the decoded image.
+      const backdrop = document.createElement('div');
+      backdrop.className = 'sky-backdrop';
+      backdrop.style.backgroundImage = `url("${image.src}")`;
+      element.append(backdrop);
+    }
+    element.classList.toggle('aphrissa-sky', sky);
+    element.dataset.artwork = operator.id;
+    element.classList.toggle('full-scene', fullScene);
+    element.classList.toggle('soft-edges', !fullScene && !!element.artworkComposition.softEdges);
     element.classList.toggle('artwork-missing', missing);
     element.layoutArtwork();
   }

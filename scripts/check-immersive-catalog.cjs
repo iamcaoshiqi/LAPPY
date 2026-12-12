@@ -15,7 +15,7 @@ fs.writeFileSync(bootstrap,`const {app}=require('electron');require('os').homedi
   const page=await app.firstWindow();const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.waitForSelector('.home-portrait');
   await page.locator('.nav-item[data-view="operator"]').click();
-  assert.equal(await page.locator('.operator-card').count(),21);
+  assert.equal(await page.locator('.operator-card').count(),require('../src/data/operator-catalog.json').entries.length);
   assert.equal(await page.locator('#large-list-mode').innerText(),'卡片');
   for(const [width,height] of [[1020,708],[1487,1058]]) {
    await app.evaluate(({BrowserWindow},size)=>BrowserWindow.getAllWindows().find(win=>win.getTitle()==='Lappy').setContentSize(...size),[width,height]);
@@ -73,6 +73,6 @@ fs.writeFileSync(bootstrap,`const {app}=require('electron');require('os').homedi
   await pet.close();
   await page.waitForFunction(()=>!document.querySelector('.operator-card[aria-current="true"]'));
   assert.deepEqual(errors,[]);
-  console.log('PASS: 21 cards, 3:4 at both sizes/themes, readable inset text, preview/apply distinction, current-pet refresh/close sync, avatar mode, keyboard focus, reduced motion; no page errors.');
+  console.log('PASS: all cards, 3:4 at both sizes/themes, readable inset text, preview/apply distinction, current-pet refresh/close sync, avatar mode, keyboard focus, reduced motion; no page errors.');
  }finally{await app.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

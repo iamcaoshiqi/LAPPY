@@ -78,7 +78,8 @@ async function checkQuickSwitches(page) {
         const heading = view.querySelector(home ? '.home-heading' : '.detail-heading').getBoundingClientRect();
         const lower = view.querySelector(home ? '.home-bottom' : '.action-panel').getBoundingClientRect();
         const right = home ? view.querySelector('.today-panel').getBoundingClientRect().left : view.getBoundingClientRect().right;
-        const [l, t, r, b] = el.artworkComposition.focus;
+        const composition = el.artworkComposition;
+        const [l, t, r, b] = composition[home ? 'home' : 'detail'].focus ?? composition.focus;
         return {
           subject: { x: image.x + l * image.width, y: image.y + t * image.height, right: image.x + r * image.width, bottom: image.y + b * image.height },
           gap: { x: heading.right + 14, y: view.getBoundingClientRect().top + 4, right: right - (home ? 14 : 26), bottom: lower.top - 14 },

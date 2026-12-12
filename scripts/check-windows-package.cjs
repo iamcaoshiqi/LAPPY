@@ -34,8 +34,8 @@ checkSources('src');
 
 const catalog = createOperatorCatalog(root);
 const bundledCatalog = createOperatorCatalog(root, path.join(unpacked, '资源'));
-assert.equal(catalog.length, 21);
-assert.equal(bundledCatalog.length, 21);
+assert.equal(catalog.length, require('../src/data/operator-catalog.json').entries.length);
+assert.equal(bundledCatalog.length, catalog.length);
 assert.ok(bundledCatalog.every(entry => !entry.resourceNotice && !entry.artworkMissing));
 const assets = new Set();
 for (const operator of catalog) {
@@ -82,8 +82,8 @@ function inspectExecutable(file, app) {
 const application = inspectExecutable(path.join(output, 'win-unpacked', 'Lappy.exe'), true);
 const installer = inspectExecutable(path.join(output, `Lappy-${expectedVersion}-Setup-x64.exe`), false);
 const report = {
-  application, installer, sourceFiles, operators:catalog.length, videos:84,
-  images:assets.size - 84, verifiedAssets:assets.size,
+  application, installer, sourceFiles, operators:catalog.length, videos:catalog.length * 4,
+  images:assets.size - catalog.length * 4, verifiedAssets:assets.size,
   windowsRuntimeVerified:false,
   note:'Static package verification only. Certificate-table presence is not signature validation. Win10/Win11 installation and runtime acceptance remain required.'
 };

@@ -8,9 +8,9 @@ test('Notion catalog maps each identity to its own bundled assets', () => {
   const { buildOperatorCatalog } = require('../src/operator-catalog');
   const root = path.join(__dirname, '..', '资源');
   const operators = buildOperatorCatalog(root);
-  assert.equal(operators.length, 21);
-  assert.equal(new Set(operators.map(op => op.id)).size, 21);
-  assert.equal(operators.filter(op => op.skin !== 'default').length, 3);
+  assert.equal(operators.length, 27);
+  assert.equal(new Set(operators.map(op => op.id)).size, operators.length);
+  assert.equal(operators.filter(op => op.skin !== 'default').length, 4);
   for (const row of snapshot.entries) {
     const op = operators.find(item => item.id === row.id);
     assert.equal(op.avatarTitle, row.name);
@@ -36,16 +36,16 @@ test('Notion catalog maps each identity to its own bundled assets', () => {
 test('every supplied identity uses its profession from the resource list', () => {
   const { buildOperatorCatalog } = require('../src/operator-catalog');
   const operators = buildOperatorCatalog(path.join(__dirname, '..', '资源'));
-  // Notion Type values checked on 2026-12-03; default Amiya corrected by the user on 2026-12-05.
+  // Notion Type values including the 2026-12-12 additions; default Amiya corrected by the user on 2026-12-05.
   const expected = {
     先锋: ['spsilverash'],
-    近卫: ['clementia', 'lappland', 'lappland_skin_ezdy', 'silverash', 'skadi', 'zuole'],
-    狙击: ['wisadel'],
+    近卫: ['clementia', 'lappland', 'lappland_skin_ezdy', 'silverash', 'skadi', 'talulah', 'zuole'],
+    狙击: ['kichisei', 'kichisei_skin_hmqj', 'wisadel'],
     重装: ['shu', 'ulpianus', 'yu'],
-    医疗: ['amiya_skin_hydz', 'ptilopsis'],
+    医疗: ['amiya_skin_hydz', 'kaltsit_esperanta', 'ptilopsis'],
     辅助: ['angelina', 'deepcolor', 'spskadi'],
-    术士: ['amiya', 'splappland', 'splappland_skin_wxdqb'],
-    特种: ['spangelina', 'wang']
+    术士: ['amiya', 'aphrissa', 'splappland', 'splappland_skin_wxdqb'],
+    特种: ['mokoto_yuki', 'spangelina', 'wang']
   };
   const actual = {};
   for (const operator of operators) (actual[operator.category] ||= []).push(operator.id);

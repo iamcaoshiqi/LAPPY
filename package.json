@@ -49,17 +49,23 @@
       "资源/spsilverash/**/*",
       "资源/spskadi/**/*",
       "资源/wang/**/*",
-      "资源/yu/**/*"
+      "资源/yu/**/*",
+      "资源/talulah/**/*",
+      "资源/kichisei/**/*",
+      "资源/kichisei_skin_hmqj/**/*",
+      "资源/kaltsit_esperanta/**/*",
+      "资源/mokoto_yuki/**/*",
+      "资源/aphrissa/**/*"
     ],
     "mac": {
       "forceCodeSigning": true,
-      "artifactName": "Lappy-0.1.29-resources-acceptance.${ext}",
+      "artifactName": "Lappy-0.1.34-${arch}.${ext}",
       "target": [
         "dmg"
       ],
       "identity": "Ruizhi Cao (HB5RGH3NMR)",
-      "bundleVersion": "0.1.29",
-      "bundleShortVersion": "0.1.29",
+      "bundleVersion": "0.1.34",
+      "bundleShortVersion": "0.1.34",
       "notarize": true,
       "signIgnore": [
         ".*/Contents/Resources/app\\.asar$",

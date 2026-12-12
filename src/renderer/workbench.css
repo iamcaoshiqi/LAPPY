@@ -67,6 +67,30 @@ body:not([data-view="home"]) .theme-control { top: 26px; }
 .home-art::after, .detail-art::after { content: ''; position: absolute; inset: 0; background:
   linear-gradient(90deg, var(--wb-bg) 0%, color-mix(in srgb, var(--wb-bg) 96%, transparent) 16%, color-mix(in srgb, var(--wb-bg) 90%, transparent) 29%, color-mix(in srgb, var(--wb-bg) 28%, transparent) 43%, transparent 55%, transparent 73%, color-mix(in srgb, var(--wb-bg) 60%, transparent) 90%, var(--wb-bg) 100%),
   linear-gradient(0deg, var(--wb-bg) 0%, color-mix(in srgb, var(--wb-bg) 80%, transparent) 12%, transparent 45%, transparent 84%, color-mix(in srgb, var(--wb-bg) 65%, transparent) 100%); }
+.home-art.soft-edges, .detail-art.soft-edges {
+  mask-image:
+    linear-gradient(to right, transparent calc(var(--art-left) - 150px), #0004 calc(var(--art-left) - 25px), #000 calc(var(--art-left) + 55px), #000 var(--art-right), #0004 calc(var(--art-right) + 135px), transparent 100%),
+    linear-gradient(to bottom, #0002, #000 16%, #000 calc(var(--art-bottom) - 95px), #0006 calc(var(--art-bottom) + 25px), transparent calc(var(--art-bottom) + 155px));
+  mask-composite: intersect;
+}
+/* Blend the sharp arc into the sky without fading the ears or the surrounding scenery. */
+.home-art.aphrissa-sky .sky-backdrop {
+  position: absolute; z-index: -1; background-size: 100% 100%; filter: blur(10px);
+}
+.home-art.aphrissa-sky img {
+  mask-image: linear-gradient(to bottom, transparent 15.7%, #0001 17.4%, #000 20.7%, #000 95%, transparent);
+}
+.home-art.full-scene::after {
+  background:
+    linear-gradient(90deg, var(--wb-bg), color-mix(in srgb, var(--wb-bg) 96%, transparent) 12%, color-mix(in srgb, var(--wb-bg) 86%, transparent) 25%, color-mix(in srgb, var(--wb-bg) 24%, transparent) 42%, transparent 51%, transparent 69%, color-mix(in srgb, var(--wb-bg) 49%, transparent) 88%, var(--wb-bg)),
+    linear-gradient(0deg, var(--wb-bg), color-mix(in srgb, var(--wb-bg) 82%, transparent) 11%, color-mix(in srgb, var(--wb-bg) 34%, transparent) 33%, transparent 49%, transparent 86%, color-mix(in srgb, var(--wb-bg) 25%, transparent));
+}
+/* Preserve the dragon above the reminders while fading the scenery behind the greeting. */
+.home-art.full-scene[data-artwork="talulah"]::after {
+  background:
+    linear-gradient(90deg, var(--wb-bg), color-mix(in srgb, var(--wb-bg) 92%, transparent) 12%, color-mix(in srgb, var(--wb-bg) 78%, transparent) 24%, transparent 46%, transparent 79%, var(--wb-bg)),
+    linear-gradient(0deg, var(--wb-bg), color-mix(in srgb, var(--wb-bg) 80%, transparent) 10%, transparent 43%);
+}
 .artwork-missing img { opacity: .2; }
 .home-top { position: relative; display: flex; justify-content: space-between; gap: 28px; min-height: 0; padding-top: 8px; }
 .home-heading { padding-left: 40px; width: 35%; max-width: 440px; }
