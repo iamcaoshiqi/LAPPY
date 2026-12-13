@@ -88,6 +88,18 @@ function workbenchFeedback(message) {
 function homeOperator() {
   return resolveHomeOperator(operators, homeOperatorId);
 }
+let collapsedReminderDay;
+const reminderHeading = document.querySelector('#home-reminder-toggle');
+reminderHeading.addEventListener('click', () => {
+  if (reminderHeading.dataset.empty) {
+    setActiveView('reminders');
+    return;
+  }
+  collapsedReminderDay = collapsedReminderDay === homeReminderDay ? null : homeReminderDay;
+  renderWorkbenchReminders();
+  reminderHeading.focus({preventScroll:true});
+});
+new ResizeObserver(() => renderWorkbenchReminders()).observe(document.querySelector('.home-top'));
 let homeReminderDay = formatDateValue(new Date());
 const homeCompletedIds = new Set();
 let homeReminderRun = 0;
@@ -100,6 +112,7 @@ function resetHomeReminderSession() {
   homeFallAnimations = [];
   homeCompletedIds.clear();
   homeReminderDay = formatDateValue(new Date());
+  if (homeReminderDay !== collapsedReminderDay) collapsedReminderDay = null;
   const container = document.querySelector('#home-reminders');
   container.classList.remove('is-celebrating');
   container.style.height = '';
@@ -134,7 +147,7 @@ async function finishHomeReminders(animate) {
   resetHomeReminderSession();
   renderWorkbenchReminders();
   document.querySelector('#home-reminder-status').textContent = '今日提醒已全部完成';
-  if (restoreFocus && document.body.dataset.view === 'home' && (document.activeElement === document.body || container.contains(document.activeElement))) document.querySelector('#home-all-reminders').focus({preventScroll:true});
+  if (restoreFocus && document.body.dataset.view === 'home' && (document.activeElement === document.body || container.contains(document.activeElement))) reminderHeading.focus({preventScroll:true});
 }
 function renderWorkbenchReminders() {
   const now = new Date();
@@ -145,24 +158,28 @@ function renderWorkbenchReminders() {
     if (summary.allCompleted) return;
     resetHomeReminderSession();
   }
-  const list = summary.items.filter(item => !hideExpiredToggle.checked || !getReminderMeta(item, now).expired)
-    .filter(item => !ReminderModel.isCompleted(item, now) || homeCompletedIds.has(item.id));
+  const visible = summary.items.filter(item => !hideExpiredToggle.checked || !getReminderMeta(item, now).expired);
+  const pending = visible.filter(item => !ReminderModel.isCompleted(item, now));
+  const finishing = summary.allCompleted && homeCompletedIds.size > 0;
+  const canExpand = pending.length > 0 || finishing;
+  const expanded = canExpand && collapsedReminderDay !== homeReminderDay;
+  const available = document.querySelector('.home-top').clientHeight;
+  const limit = Math.min(3, Math.max(1, Math.floor((available - 110) / 46)));
+  // Keep checked rows for undo only when they don't crowd out pending tasks.
+  const retained = visible.filter(item => homeCompletedIds.has(item.id) && ReminderModel.isCompleted(item, now));
+  const rows = pending.slice(0,limit).concat(retained.slice(0,Math.max(0,limit-pending.length)));
+  const list = expanded ? visible.filter(item => rows.includes(item)) : [];
+  const label = canExpand ? expanded ? '今日提醒' : `今日提醒 · 还剩 ${summary.pendingCount} 项`
+    : summary.allCompleted ? '今日提醒已全部完成' : summary.pendingCount ? '其余到期提醒已隐藏' : '今日暂无提醒';
+  if (reminderHeading.textContent !== label) reminderHeading.textContent = label;
+  if (canExpand) delete reminderHeading.dataset.empty;
+  else reminderHeading.dataset.empty = 'true';
+  reminderHeading.setAttribute('aria-expanded', String(expanded));
+  document.querySelector('#home-all-reminders').hidden = !expanded && !(summary.pendingCount && !pending.length);
+  container.hidden = !expanded;
   const focusedId = container.contains(document.activeElement) ? document.activeElement.closest('[data-reminder-id]')?.dataset.reminderId : null;
   const existing = new Map([...container.querySelectorAll('.today-row')].map(row => [row.dataset.reminderId,row]));
-  container.querySelector('.today-empty')?.remove();
   for (const [id,row] of existing) if (!list.some(item => item.id === id)) row.remove();
-  if (!list.length) {
-    const empty = document.createElement('p');
-    empty.className = 'wb-muted today-empty';
-    if (summary.allCompleted) {
-      empty.classList.add('all-complete');
-      empty.append(createReminderIcon('completed'));
-    }
-    const text = document.createElement('span');
-    text.textContent = summary.allCompleted ? '今日提醒已全部完成' : summary.pendingCount ? '其余到期提醒已隐藏' : '今天暂无提醒，安心做自己的事。';
-    empty.append(text);
-    container.append(empty);
-  }
   for (const [index,reminder] of list.entries()) {
     let row = existing.get(reminder.id);
     if (!row) {
@@ -212,11 +229,12 @@ function renderWorkbenchReminders() {
     row.querySelector('strong').textContent = reminder.content;
     const time = row.querySelector('time');
     time.dateTime = `${homeReminderDay}T${reminder.time}`;
-    time.textContent = `今天 ${reminder.time}${reminder.daily ? ' · 每天' : ''}${!done && getReminderMeta(reminder,now).expired ? ' · 已到期' : ''}`;
+    time.textContent = reminder.time;
+    row.title = `${reminder.content} · ${reminder.time}${reminder.daily ? ' · 每天' : ''}${!done && getReminderMeta(reminder,now).expired ? ' · 已到期' : ''}`;
     // Keep the focused DOM node and its check transition across save broadcasts.
     if (container.children[index] !== row) container.insertBefore(row,container.children[index] || null);
   }
-  if (focusedId && !list.some(item => item.id === focusedId)) document.querySelector('#home-all-reminders').focus({preventScroll:true});
+  if (focusedId && !list.some(item => item.id === focusedId)) reminderHeading.focus({preventScroll:true});
 }
 document.addEventListener('visibilitychange', () => {
   // Invalidate the originating click even when its save has not resolved yet.

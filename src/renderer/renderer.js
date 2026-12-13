@@ -91,6 +91,7 @@ function setActiveView(viewName) {
   previewRequest++;
   previewVideo.pause();
   document.body.dataset.view = viewName;
+  Object.entries(views).forEach(([name,view])=>view.classList.toggle('view-active',name===viewName));
   if (viewName === 'home') renderWorkbench();
   if (viewName === 'reminders') renderReminders();
   navItems.forEach(item => {
@@ -99,7 +100,6 @@ function setActiveView(viewName) {
     if (active) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
   });
-  Object.entries(views).forEach(([name,view])=>view.classList.toggle('view-active',name===viewName));
 }
 function showOperatorList() {
   setActiveView('operator');
@@ -379,7 +379,39 @@ function renderReminders() {
   }
 }
 function clearReminderErrors(){for(const field of ['content','time','date']){$(`#reminder-${field}-error`).textContent='';$(`#reminder-${field}`).removeAttribute('aria-invalid');}}
+const reminderDialog = $('#home-reminder-dialog');
+const reminderForm = $('#reminder-form');
+let reminderDraft = false;
+reminderForm.addEventListener('input', () => { reminderDraft = true; });
+reminderForm.addEventListener('change', () => { reminderDraft = true; });
+$('#home-add-reminder').onclick = () => {
+  if (reminderSavePending) return;
+  if (editingReminderId || reminderDraft) {
+    setActiveView('reminders');
+    $('#reminder-content').focus();
+    workbenchFeedback('请先完成或取消当前编辑');
+    $('#cancel-reminder-edit').hidden = false;
+    return;
+  }
+  resetReminderForm();
+  reminderDialog.querySelector('[role="alert"]').hidden = true;
+  reminderDialog.prepend(reminderForm);
+  $('#cancel-reminder-edit').hidden = false;
+  $('#cancel-reminder-edit').textContent = '取消';
+  reminderDialog.showModal();
+  $('#reminder-content').focus();
+};
+reminderDialog.addEventListener('cancel', event => {
+  if (reminderSavePending) event.preventDefault();
+});
+reminderDialog.addEventListener('close', () => {
+  $('.reminder-columns').append(reminderForm);
+  $('#cancel-reminder-edit').textContent = '取消编辑';
+  resetReminderForm();
+  $('#home-add-reminder').focus({preventScroll:true});
+});
 function resetReminderForm(){
+  reminderDraft = false;
   editingReminderId=null;$('#reminder-form').reset();clearReminderErrors();
   const next=new Date(Date.now()+3600000);$('#reminder-date').value=formatDateValue(next);$('#reminder-time').value=`${String(next.getHours()).padStart(2,'0')}:${String(next.getMinutes()).padStart(2,'0')}`;
   $('#reminder-date-field').hidden=false;$('#reminder-form-title').textContent='新增事项';$('#save-reminder').textContent='添加提醒';$('#cancel-reminder-edit').hidden=true;
@@ -391,7 +423,7 @@ function editReminder(item){
   window.syncReminderPickers();
 }
 $('#reminder-repeat').onchange=()=>{$('#reminder-date-field').hidden=$('#reminder-repeat').value==='daily';};
-$('#cancel-reminder-edit').onclick=resetReminderForm;
+$('#cancel-reminder-edit').onclick=()=>reminderDialog.open ? reminderDialog.close() : resetReminderForm;
 $('#reminder-form').onsubmit=async event=>{
   event.preventDefault();clearReminderErrors();
   if(reminderSavePending)return;
@@ -404,7 +436,13 @@ $('#reminder-form').onsubmit=async event=>{
   if(Object.keys(errors).length){$(`#reminder-${Object.keys(errors)[0]}`).focus();return;}
   if(old && (old.date!==item.date||old.time!==item.time||old.daily!==item.daily)){delete item.notifiedOn;delete item.completedOn;}
   const next=old?reminders.map(r=>r.id===old.id?item:r):[...reminders,item];
-  if(await saveReminders(next)){resetReminderForm();workbenchFeedback(old?'提醒已更新':'提醒已添加');}
+  if (await saveReminders(next)) {
+    if (reminderDialog.open) reminderDialog.close();
+    else resetReminderForm();
+    workbenchFeedback(old?'提醒已更新':'提醒已添加');
+  } else if (reminderDialog.open) {
+    reminderDialog.querySelector('[role="alert"]').hidden = false;
+  }
 };
 $('#delete-reminder-dialog form').addEventListener('submit',async event=>{
   if(event.submitter?.value==='delete'){

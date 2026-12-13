@@ -58,7 +58,7 @@
     trigger.setAttribute('aria-controls', menu.id);
     trigger.setAttribute('popovertarget', menu.id);
     // Top-layer popovers escape the form's rounded clipping and backdrop layer.
-    document.body.append(menu);
+    document.querySelector('#reminder-form').append(menu);
     function position() {
       if (!menu.matches(':popover-open')) return;
       const rect = wrapper.getBoundingClientRect();

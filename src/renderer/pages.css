@@ -497,3 +497,7 @@ body:not([data-view="home"]):not([data-view="operator"].detail-visible) .app-she
 #about-dialog .wb-button { min-width:112px;min-height:44px; }
 @media(max-width:1200px),(max-height:900px) { .settings-about > span { font-size:18px; } }
 @media(prefers-reduced-transparency:reduce) { #about-dialog { background:var(--wb-surface);-webkit-backdrop-filter:none;backdrop-filter:none; } }
+
+#home-reminder-dialog { width:min(430px,90vw); max-height:92vh; padding:0; border:0; border-radius:18px; color:var(--wb-text); background:var(--wb-glass); backdrop-filter:blur(24px); }
+#home-reminder-dialog::backdrop { background:#0004; }
+#home-reminder-dialog [role=alert] { text-align:center; color:var(--wb-error); }

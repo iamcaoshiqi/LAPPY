@@ -113,18 +113,22 @@ body[data-view="home"] .theme-control { top: 8px; right: 16px; }
 .wb-panel h2 { margin: 0; font-size: 20px; font-weight: 600; }
 .wb-panel header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 24px; }
 .today-panel { flex:none; width:clamp(220px,29%,326px); align-self:flex-start; margin-top:18px; padding:24px; }
-.today-panel h2 { margin-bottom:14px; }
-#home-reminders { min-height:152px; max-height:228px; overflow-y:auto; overflow-x:hidden; scrollbar-width:thin; scrollbar-gutter:stable; }
+.wb-panel.today-panel { padding:5px 10px; border-radius:14px; }
+.today-header { display:flex; align-items:center; }
+.today-header button { border:0; background:none; height:36px; font-size:14px; border-radius:8px; }
+#home-reminder-toggle { flex:1; text-align:left; padding:0 6px; }
+#home-reminder-toggle:not([data-empty])::after { content:""; display:inline-block; width:6px; height:6px; border:solid currentColor; border-width:0 1px 1px 0; transform:rotate(45deg) translateY(-3px); margin-left:9px; }
+#home-reminder-toggle[aria-expanded=true]::after { transform:rotate(225deg); }
+#home-add-reminder { width:34px; font-size:20px; }
+.today-header button:hover { background:var(--wb-selected); }
 #home-reminders.is-celebrating { overflow:hidden; }
-.today-row { display:flex; align-items:flex-start; gap:8px; padding:15px 2px; font-size:14px; line-height:1.6; transform-origin:30% 50%; }
-.today-row+.today-row { border-top:1px solid color-mix(in srgb,var(--wb-border) 55%,transparent); }
-.today-copy { min-width:0; flex:1; padding-top:4px; }
-.today-row time { display:block; margin-top:5px; color:var(--wb-muted); font-size:12px; font-variant-numeric:tabular-nums; }
-.today-row strong { display:block; font-weight:500; overflow-wrap:anywhere; transition:color 180ms ease; }
-.today-row.done strong { text-decoration:line-through; text-decoration-thickness:1px; color:var(--wb-muted); }
-.today-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:152px; margin:0; line-height:1.8; font-size:13px; text-align:center; }
-.today-empty svg { width:25px; height:25px; color:var(--wb-success); margin-bottom:10px; }
-#home-all-reminders { margin-top:16px; }
+.today-row { display:flex; align-items:center; gap:3px; height:46px; padding-right:6px; font-size:13px; transform-origin:30% 50%; }
+.today-row+.today-row { border-top:1px solid var(--wb-border); }
+.today-copy { min-width:0; flex:1; display:flex; align-items:center; gap:6px; }
+.today-row time { margin-left:auto; color:var(--wb-muted); font-size:12px; font-variant-numeric:tabular-nums; }
+.today-row strong { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-weight:500; overflow-wrap:anywhere; transition:color 180ms ease; }
+.today-row.done strong { text-decoration:line-through; color:var(--wb-muted); }
+#home-all-reminders { display:block; margin:auto; min-height:30px; }
 .home-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .home-portraits { display: flex; justify-content: space-between; gap: 12px; min-height: 130px; padding: 7px 3px 0; }
 .home-portrait { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; flex: 1; min-width: 0; padding: 3px 0 0; border: 0; background: transparent; color: var(--wb-muted); }
@@ -221,8 +225,6 @@ body.sidebar-ready.sidebar-collapsed .nav-item span { transition: opacity 90ms e
   .wb-panel { padding: 18px; }
   .wb-panel h2 { font-size: 16px; }
   .wb-panel header { margin-bottom: 12px; }
-  .today-row { font-size:14px; padding:12px 0; }
-  #home-reminders { max-height:174px; }
   .home-portraits { min-height: 116px; }
   .home-avatar { width: 58px; height: 58px; }
   .home-focus-card header { margin-bottom: 0; }

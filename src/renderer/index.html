@@ -70,7 +70,15 @@
               </div>
               <p id="home-resource-notice" class="resource-notice" hidden></p>
             </section>
-            <section class="wb-panel today-panel"><h2>今日提醒</h2><div id="home-reminders" role="list" aria-label="今日提醒"></div><p id="home-reminder-status" class="sr-only" role="status" aria-live="polite"></p><button class="wb-link" id="home-all-reminders">查看全部提醒</button></section>
+            <section class="wb-panel today-panel">
+              <div class="today-header">
+                <button id="home-reminder-toggle" aria-expanded="false" aria-controls="home-reminders">今日暂无提醒</button>
+                <button id="home-add-reminder" aria-label="新增提醒" aria-haspopup="dialog">＋</button>
+              </div>
+              <div id="home-reminders" role="list" aria-label="今日提醒"></div>
+              <p id="home-reminder-status" class="sr-only" role="status" aria-live="polite"></p>
+              <button class="wb-link" id="home-all-reminders">查看全部 ↗</button>
+            </section>
           </div>
           <div class="home-bottom">
             <section class="wb-panel"><header><h2>快速选择</h2><button class="wb-link" id="home-browse" aria-haspopup="dialog" aria-controls="home-picker" aria-expanded="false">全部干员 <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></header><div class="home-portraits" id="home-portraits" role="radiogroup" aria-label="快捷干员"></div></section>
@@ -143,6 +151,7 @@
       </section>
     </main>
     <dialog id="home-picker" class="home-picker" aria-labelledby="home-picker-title"><header><h2 id="home-picker-title">全部干员</h2><button id="home-picker-close" class="wb-link" type="button">关闭</button></header><input id="home-picker-search" type="search" placeholder="搜索干员或时装" aria-label="搜索干员或时装" aria-controls="home-picker-options"><div id="home-picker-options" class="home-picker-options"></div><p id="home-picker-status" class="sr-only" role="status"></p></dialog>
+    <dialog id="home-reminder-dialog" aria-labelledby="reminder-form-title"><p role="alert" hidden>保存失败，请重试。</p></dialog>
     <dialog id="delete-reminder-dialog" class="wb-dialog" aria-labelledby="delete-reminder-title" aria-describedby="delete-reminder-description"><form method="dialog"><h2 id="delete-reminder-title">删除这条提醒？</h2><p id="delete-reminder-description"></p><p id="delete-reminder-error" role="alert" hidden></p><div class="dialog-actions"><button value="cancel" autofocus>取消</button><button value="delete">删除</button></div></form></dialog>
     <dialog id="about-dialog" class="wb-dialog" aria-labelledby="about-title">
       <form method="dialog">
