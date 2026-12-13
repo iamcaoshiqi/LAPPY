@@ -43,7 +43,7 @@ async function checkClockSpacing(app, page) {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-    await page.waitForSelector('.home-portrait');
+    await page.waitForSelector('.home-portrait',{state:'attached'});
     await page.evaluate(() => document.fonts.ready);
     await checkClockSpacing(app, page);
     const state = () => page.evaluate(() => ({
@@ -70,6 +70,8 @@ async function checkClockSpacing(app, page) {
     await page.keyboard.press('Enter');
     assert.equal((await state()).status, 'running');
     assert.equal((await state()).label, '暂停专注');
+    const layout = () => page.locator('#home-view').getAttribute('data-focus-layout');
+    assert.equal(await layout(),'expanded');
     await page.waitForFunction(() => focusTimer.remaining() < 1500);
     const movingTick = await page.locator('#focus-timeline .focus-tick[data-seconds="300"]').getAttribute('style');
     await page.waitForTimeout(160);
@@ -82,11 +84,15 @@ async function checkClockSpacing(app, page) {
     await page.waitForTimeout(180);
     assert.equal(await page.locator('#focus-timeline .focus-tick[data-seconds="300"]').getAttribute('style'), frozenTick);
     await page.reload();
-    await page.waitForSelector('.home-portrait');
+    await page.waitForSelector('.home-portrait',{state:'attached'});
     assert.equal((await state()).status, 'paused');
     assert.equal((await state()).remaining, paused.remaining);
+    assert.equal(await layout(),'expanded');
+    await page.locator('#focus-expand').click();
+    assert.equal(await layout(),'compact');
     await page.locator('#focus-start').click();
     await page.waitForFunction(() => homeFocusTimeline.frame !== 0);
+    assert.equal(await layout(),'compact');
     await page.locator('.nav-item[data-view=settings]').click();
     await page.waitForFunction(() => homeFocusTimeline.frame === 0);
     await home();
@@ -107,15 +113,17 @@ async function checkClockSpacing(app, page) {
     assert.equal((await state()).status, 'ready');
     assert.equal((await state()).total, elapsed);
     await page.evaluate(() => {
-      focusTimer = new FocusTimer(60, { duration: 60, seconds: 1, status: 'running', deadline: Date.now() + 80 });
+      focusTimer = new FocusTimer(60, { duration: 60, seconds: 1, status: 'running', deadline: Date.now() + 450 });
       saveFocus(); renderFocus();
     });
+    await page.evaluate(()=>openFocusEndDialog());
     await page.waitForFunction(() => focusTimer.status === 'finished');
+    assert.equal(await page.locator('#focus-end-dialog').isVisible(),false);
     assert.equal((await state()).total, elapsed + 60);
     await page.evaluate(() => { renderFocus(); renderFocus(); });
     assert.equal((await state()).total, elapsed + 60, 'completion only credited once');
     await page.reload();
-    await page.waitForSelector('.home-portrait');
+    await page.waitForSelector('.home-portrait',{state:'attached'});
     assert.equal((await state()).status, 'finished');
     assert.equal((await state()).total, elapsed + 60);
     await page.locator('#focus-start').click();
@@ -145,7 +153,7 @@ async function checkClockSpacing(app, page) {
       localStorage.setItem('desktop-lappland:home-quick-choices', JSON.stringify({slots:['shu','ulpianus','angelina','clementia'],activeSlot:3}));
     });
     await page.reload();
-    await page.waitForSelector('.home-portrait');
+    await page.waitForSelector('.home-portrait',{state:'attached'});
     await page.evaluate(() => {
       const now = Date.now();
       Date.now = () => now;
@@ -154,6 +162,31 @@ async function checkClockSpacing(app, page) {
       focusGoal = 3;
       renderFocus();
     });
+    await page.evaluate(()=>changeFocusLayout('restore'));
+    const before = await page.evaluate(()=>focusTimer.deadline);
+    const checkCenter = async name => {
+      await page.waitForTimeout(620);
+      const [clock,needle] = await page.evaluate(()=>['#focus-clock','#focus-timeline .focus-playhead'].map(selector=>{
+        const rect=document.querySelector(selector).getBoundingClientRect();
+        return rect.left+rect.width/2;
+      }));
+      assert.ok(Math.abs(clock-needle)<1);
+      if (name==='immersive') assert.ok(Math.abs(clock-(await page.evaluate(()=>innerWidth/2)))<1);
+      await page.screenshot({path:path.join(output,name+'.png')});
+    };
+    await checkCenter('expanded');
+    await page.locator('#focus-immerse').click();
+    await checkCenter('immersive');
+    assert.equal(await layout(),'immersive');
+    await page.locator('#focus-end').click();
+    await page.keyboard.press('Escape');
+    assert.equal(await layout(),'immersive');
+    await page.keyboard.press('Escape');
+    assert.equal(await layout(),'expanded');
+    await page.locator('#focus-expand').click();
+    assert.equal(await layout(),'compact');
+    assert.equal(await page.evaluate(()=>focusTimer.deadline), before);
+    await page.waitForTimeout(620);
     for (const [width, height] of [[1020,708], [1280,820], [1487,1018]]) {
       await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(...size), [width,height]);
       for (const theme of ['dark','light']) {

@@ -87,6 +87,7 @@ async function setReminderCompleted(id) {
   return saveReminders(reminders.map(previous => previous.id === id ? {...previous,completedOn} : previous));
 }
 function setActiveView(viewName) {
+  if (viewName !== 'home' && views.home.dataset.focusLayout === 'immersive') changeFocusLayout('leave');
   if (document.body.dataset.view !== viewName) resetHomeReminderSession();
   previewRequest++;
   previewVideo.pause();

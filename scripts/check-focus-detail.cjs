@@ -17,7 +17,7 @@ fs.writeFileSync(path.join(profile, 'boot.cjs'), `const {app}=require('electron'
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-    await page.waitForSelector('.home-portrait');
+    await page.waitForSelector('.home-portrait',{state:'attached'});
     await page.locator('#focus-settings').click();
     assert.equal(await page.locator('#focus-duration').getAttribute('role'), 'slider', 'focus details expose the approved duration ruler');
     const slider = page.locator('#focus-duration');
@@ -78,7 +78,7 @@ fs.writeFileSync(path.join(profile, 'boot.cjs'), `const {app}=require('electron'
     assert.equal((await state()).saved.timer.duration,2100,'35 minutes persists independently of presets');
     assert.equal(await page.locator('#focus-duration-presets button').count(),4);
     await page.reload();
-    await page.waitForSelector('.home-portrait');
+    await page.waitForSelector('.home-portrait',{state:'attached'});
     await page.locator('#focus-settings').click();
     assert.equal(await slider.getAttribute('aria-valuenow'),'35','custom choice survives reload');
     await preset(30).focus();
@@ -95,7 +95,7 @@ fs.writeFileSync(path.join(profile, 'boot.cjs'), `const {app}=require('electron'
     await page.waitForFunction(()=>homeFocusTimeline.frame>0&&pageFocusTimeline.frame===0);
     assert.equal((await state()).deadline,deadline,'navigation shares the same deadline');
     await page.reload();
-    await page.waitForSelector('.home-portrait');
+    await page.waitForSelector('.home-portrait',{state:'attached'});
     assert.equal((await state()).deadline,deadline,'running state restores after reload');
     await page.locator('#focus-settings').click();
     await page.locator('#focus-page-start').click();
@@ -106,7 +106,7 @@ fs.writeFileSync(path.join(profile, 'boot.cjs'), `const {app}=require('electron'
     assert.equal((await state()).detailFrame,0);
     assert.equal(await page.locator('#focus-page-timeline').innerHTML(),frozen,'paused ruler stays still');
     await page.reload();
-    await page.waitForSelector('.home-portrait');
+    await page.waitForSelector('.home-portrait',{state:'attached'});
     await page.locator('#focus-settings').click();
     assert.equal((await state()).status,'paused');
     assert.equal((await state()).remaining,paused.remaining);
@@ -163,7 +163,7 @@ fs.writeFileSync(path.join(profile, 'boot.cjs'), `const {app}=require('electron'
       focusTimer=new FocusTimer(5400);saveFocus();renderFocus();
     });
     await page.reload();
-    await page.waitForSelector('.home-portrait');
+    await page.waitForSelector('.home-portrait',{state:'attached'});
     await page.locator('#focus-settings').click();
     assert.equal((await state()).duration,5400,'opening the page preserves a historical duration');
     assert.equal(await page.locator('#focus-page-clock').textContent(),'90');
@@ -182,16 +182,15 @@ fs.writeFileSync(path.join(profile, 'boot.cjs'), `const {app}=require('electron'
     await page.locator('#focus-page-end').click();
     await page.evaluate(()=>{focusTimer.deadline=Date.now()+80;});
     await page.waitForFunction(()=>focusTimer.status==='finished');
-    await page.locator('#focus-end-handle').press('End');
-    await page.locator('#focus-end-handle').press('Enter');
-    await page.waitForFunction(()=>focusTimer.status==='ready');
+    assert.equal(await page.locator('#focus-end-dialog').isVisible(),false);
+    await page.evaluate(()=>renderFocus());
     assert.equal((await state()).total,previousTotal+60,'completion while confirming end is credited once');
     await preset(30).click();
     await page.evaluate(()=>{
       focusTotals={};focusGoal=3;saveFocus();renderFocus();
     });
     await page.reload();
-    await page.waitForSelector('.home-portrait');
+    await page.waitForSelector('.home-portrait',{state:'attached'});
     await page.locator('#focus-settings').click();
     for (const [width,height] of [[1020,708],[1280,820]]) {
       await app.evaluate(({BrowserWindow},size)=>BrowserWindow.getAllWindows()[0].setContentSize(...size),[width,height]);

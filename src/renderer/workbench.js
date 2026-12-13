@@ -436,6 +436,56 @@ async function applyPet(operator, actionId) {
 document.querySelector('#home-show-pet').addEventListener('click', () => applyPet(homeOperator(), 'relax'));
 hideExpiredToggle.addEventListener('change', renderWorkbenchReminders);
 
+const homeView = document.querySelector('#home-view');
+const expandFocus = document.querySelector('#focus-expand');
+const immerseFocus = document.querySelector('#focus-immerse');
+const exitFocus = document.querySelector('#focus-exit');
+let hideControlsTimeout;
+function showFocusControls() {
+  clearTimeout(hideControlsTimeout);
+  homeView.classList.remove('controls-idle');
+  if (homeView.dataset.focusLayout !== 'immersive' || document.hidden) return;
+  hideControlsTimeout = setTimeout(() => {
+    if (!homeView.querySelector('button:focus') && !document.querySelector('dialog[open]')) {
+      homeView.classList.add('controls-idle');
+    }
+  }, 3000);
+}
+
+function changeFocusLayout(event) {
+  const mode = nextFocusLayout(homeView.dataset.focusLayout,event);
+  const immersive = mode === 'immersive';
+  homeView.dataset.focusLayout = mode;
+  const active = ['running','paused'].includes(focusTimer.status);
+  expandFocus.hidden = !active || immersive;
+  expandFocus.textContent = mode === 'compact' ? '展开' : '收起';
+  expandFocus.setAttribute('aria-expanded',String(mode === 'expanded'));
+  immerseFocus.hidden = mode !== 'expanded';
+  exitFocus.hidden = !immersive;
+  for (const el of document.querySelectorAll('.sidebar,.theme-control,.home-top,.home-focus-card header')) el.inert = immersive;
+  for (const el of homeView.querySelectorAll('.home-dock,.home-actions')) el.inert = mode !== 'compact';
+  showFocusControls();
+  if (event === 'immerse') {
+    // Pointer entry leaves the controls free to fade. Keyboard users keep focus.
+    if (document.body.dataset.input === 'keyboard') exitFocus.focus();
+  } else if (event === 'exit') immerseFocus.focus();
+  else if ((event === 'end' || event === 'finish') && document.body.dataset.view === 'home' &&
+    document.activeElement === document.body) document.querySelector('#focus-start').focus();
+}
+expandFocus.onclick = () => changeFocusLayout(homeView.dataset.focusLayout === 'compact' ? 'expand' : 'collapse');
+immerseFocus.onclick = () => changeFocusLayout('immerse');
+exitFocus.onclick = () => changeFocusLayout('exit');
+for (const name of ['pointermove','focusin','focusout','visibilitychange','keydown']) {
+  document.addEventListener(name, event => {
+    if (homeView.dataset.focusLayout !== 'immersive') return;
+    showFocusControls();
+    if (event.key === 'Escape' && !document.querySelector('dialog[open]')) {
+      event.preventDefault();
+      changeFocusLayout('exit');
+    }
+  });
+}
+
 function saveFocus() {
   localStorage.setItem('desktop-lappland:focus', JSON.stringify({ timer: focusTimer, totals: focusTotals, goal: focusGoal }));
 }
@@ -447,6 +497,8 @@ function creditFocus(seconds) {
 function renderFocus() {
   const completed = focusTimer.finish();
   if (completed) {
+    if (endDialog.open) endDialog.close('finished');
+    changeFocusLayout('finish');
     creditFocus(completed);
     workbenchFeedback('本次专注已完成，休息一下吧。');
   }
@@ -475,7 +527,11 @@ function renderFocus() {
 document.querySelector('#focus-start').addEventListener('click', () => {
   renderFocus();
   if (focusTimer.status === 'running') focusTimer.pause();
-  else focusTimer.start();
+  else {
+    const resume = focusTimer.status === 'paused';
+    focusTimer.start();
+    changeFocusLayout(resume ? 'resume' : 'start');
+  }
   saveFocus();
   renderFocus();
 });
@@ -545,10 +601,13 @@ document.querySelector('#focus-end').addEventListener('click', () => openFocusEn
 endDialog.addEventListener('close', () => {
   if (endDialog.returnValue !== 'end') return;
   renderFocus();
+  if (!['running','paused'].includes(focusTimer.status)) return;
   creditFocus(focusTimer.end());
+  changeFocusLayout('end');
   renderFocus();
   workbenchFeedback('已结束本次专注');
 });
+changeFocusLayout(['running','paused'].includes(focusTimer.status) ? 'restore' : 'ready');
 setActiveView('home');
 renderFocus();
 setInterval(renderFocus, 1000);

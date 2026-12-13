@@ -222,7 +222,7 @@ body.sidebar-ready.sidebar-collapsed .nav-item span { transition: opacity 90ms e
 @media (prefers-reduced-transparency:reduce) { #delete-reminder-dialog,.wb-toast { background:var(--wb-surface); backdrop-filter:none; -webkit-backdrop-filter:none; } }
 @media (max-width: 1200px), (max-height: 900px) {
   .app-shell { gap: 20px; padding: 12px; }
-  .content { --artwork-top: 52px; --artwork-inset: 12px; padding: 52px 16px 0 0; }
+  .content { --home-right:16px; --artwork-top: 52px; --artwork-inset: 12px; padding: 52px 16px 0 0; }
   .theme-control { top: 8px; right: 16px; }
   .theme-control button { font-size: 12px; height: 32px; padding: 0 12px; }
   .home-top { min-height: 0; padding-top: 0; }
@@ -250,7 +250,7 @@ body.sidebar-ready.sidebar-collapsed .nav-item span { transition: opacity 90ms e
   body { overflow-y: auto; overflow-x: clip; }
   .app-shell { min-height: 780px; }
   #home-view.view-active { grid-template-rows:auto auto auto;overflow-y:auto; }
-  .home-bottom { grid-template-columns: 1fr; }
+  .home-bottom { gap:10px; }
   .home-top { min-height: 390px; }
 }
 
@@ -305,3 +305,38 @@ body[data-input="keyboard"] *, body[data-input="keyboard"] *::after { animation:
 }
 body[data-input="keyboard"] .home-portrait .home-avatar { transform: none; }
 @media (prefers-reduced-motion: reduce) { .home-portrait:hover .home-avatar { transform: none; } }
+
+/* The timer stays in its grid row. Growing leftwards keeps the artwork anchored. */
+.home-bottom { --panel-gap:clamp(20px,3vw,52px); gap:var(--panel-gap); position:relative; }
+.home-dock { grid-area:1/1; }
+.home-focus-card { grid-area:1/1/2/3; justify-self:end; width:calc((100% - var(--panel-gap)) / 2); }
+.home-focus-card header #focus-settings { margin-left:auto; }
+.home-focus-card header .wb-link { white-space:nowrap; }
+#focus-expand { order:2; }
+.home-focus-footer { min-height:36px; }
+.home-bottom::before { content:""; position:absolute; inset:-80px -40px -20px -35px; background:linear-gradient(transparent,var(--wb-bg) 63%); opacity:0; pointer-events:none; }
+#home-view:not([data-focus-layout=compact]) .home-focus-card { width:100%; border-color:transparent; border-radius:0; box-shadow:none; }
+#home-view:not([data-focus-layout=compact]) .home-focus-card::before,
+#home-view:not([data-focus-layout=compact]) .home-focus-card::after,
+#home-view:not([data-focus-layout=compact]) :is(.home-dock,.home-actions) { opacity:0; pointer-events:none; }
+#home-view:not([data-focus-layout=compact]) .home-bottom::before { opacity:1; }
+#home-view:not([data-focus-layout=compact]) .focus-actions { position:absolute; left:50%; transform:translateX(-50%); }
+#home-view:not([data-focus-layout=compact]) .home-focus-footer { justify-content:space-between; }
+#home-view:not([data-focus-layout=compact]) .home-dock { transform:translateY(22px); }
+body:has(#home-view[data-focus-layout=immersive]) :is(.sidebar,.theme-control),
+[data-focus-layout=immersive] :is(.home-top,.home-focus-card header,.focus-daily) { visibility:hidden; }
+[data-focus-layout=immersive] .home-art { inset:0; position:fixed; background:var(--wb-bg); }
+[data-focus-layout=immersive] .home-art::after { background:linear-gradient(0deg,var(--wb-bg),transparent 50%); }
+#home-view[data-focus-layout=immersive] .home-focus-card { width:100vw; margin-right:calc(-1 * (var(--artwork-inset,16px) + var(--home-right,20px))); padding-inline:6vw; overflow:visible; }
+[data-focus-layout=immersive] .home-bottom::before { left:-100vw; top:-24vh; background:linear-gradient(transparent,var(--wb-bg) 78%); }
+[data-focus-layout=immersive] #focus-clock { font-size:clamp(76px,10vw,138px); font-weight:300; transform:translateY(-58%); }
+#focus-exit { position:fixed; z-index:3; top:24px; right:28px; padding:10px; }
+.controls-idle :is(#focus-exit,.focus-actions) { opacity:0; pointer-events:none; }
+@media (prefers-reduced-motion:no-preference) {
+  .home-focus-card { transition:width 560ms var(--ease-out),border-color 300ms,box-shadow 300ms,border-radius 350ms; }
+  .home-bottom::before,.home-focus-card::before,.home-focus-card::after,.home-actions,#focus-exit,.focus-actions { transition:opacity 300ms; }
+  .home-dock { transition:transform 360ms var(--ease-out),opacity 250ms; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #home-view:not([data-focus-layout=compact]) .home-dock { transform:none; }
+}

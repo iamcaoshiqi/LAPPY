@@ -24,6 +24,9 @@
   function getHomeArtBounds(view) {
     // The panel width and bottom row are reserved even while their contents are hidden.
     const canvas = view.querySelector('.home-art').getBoundingClientRect();
+    if (view.dataset.focusLayout === 'immersive') {
+      return { x:canvas.width * .29, y:canvas.height * .055, width:canvas.width * .42, height:canvas.height * .55 };
+    }
     const left = view.querySelector('.home-heading').getBoundingClientRect().right + 14;
     const right = view.querySelector('.today-panel').getBoundingClientRect().left - 14;
     const top = view.getBoundingClientRect().top + 4;

@@ -56,7 +56,7 @@
         <div class="theme-control" role="group" aria-label="外观主题">
           <button data-theme-choice="system">跟随系统</button><button data-theme-choice="light">临光</button><button data-theme-choice="dark">夜半</button>
         </div>
-        <section class="view view-active" id="home-view">
+        <section class="view view-active" id="home-view" data-focus-layout="compact">
           <div class="home-art" aria-hidden="true"></div>
           <div class="home-top">
             <section class="home-heading">
@@ -80,6 +80,7 @@
               <button class="wb-link" id="home-all-reminders">查看全部 ↗</button>
             </section>
           </div>
+          <button class="wb-link" id="focus-exit" hidden>退出沉浸</button>
           <div class="home-bottom">
             <section class="home-dock">
               <div class="home-portraits" id="home-portraits" role="radiogroup" aria-label="快捷干员"></div>
@@ -90,7 +91,10 @@
                 </svg>
               </button>
             </section>
-            <section class="wb-panel home-focus-card" data-focus-state="ready"><header><h2>专注时间</h2><button class="wb-link" id="focus-settings">设置时长</button></header>
+            <section class="wb-panel home-focus-card" data-focus-state="ready"><header><h2>专注时间</h2>
+                <button class="wb-link" id="focus-settings">设置时长</button>
+                <button class="wb-link" id="focus-immerse" hidden>沉浸</button>
+              </header>
               <div class="home-focus">
                 <strong id="focus-clock" role="timer" aria-describedby="focus-status">25:00</strong>
                 <span id="focus-status" class="sr-only" role="status">准备开始</span>
@@ -100,6 +104,7 @@
               </div>
               <div class="home-focus-footer">
                 <div class="focus-actions"><button class="focus-control" id="focus-start" type="button" aria-label="开始专注"><span class="focus-control-icon" aria-hidden="true"></span><span id="focus-start-label">开始</span></button><button class="wb-link focus-end" id="focus-end" type="button" hidden>结束</button></div>
+                <button class="wb-link" id="focus-expand" hidden>展开</button>
                 <p class="focus-daily">今日 <span id="focus-total">0</span> / <span id="home-focus-goal">3</span> 小时</p>
               </div>
             </section>
@@ -192,6 +197,7 @@
     <script src="./artwork-layout.js"></script>
     <script src="./reminder-pickers.js"></script>
     <script src="./renderer.js"></script>
+    <script src="./focus-layout.js"></script>
     <script src="./workbench.js"></script>
   </body>
 </html>
