@@ -17,13 +17,15 @@ fs.writeFileSync(bootstrap,`const {app}=require('electron');require('os').homedi
   await page.locator('.nav-item[data-view="operator"]').click();
   assert.equal(await page.locator('.operator-card').count(),require('../src/data/operator-catalog.json').entries.length);
   assert.equal(await page.locator('#large-list-mode').innerText(),'卡片');
-  for(const [width,height] of [[1020,708],[1487,1058]]) {
+  for(const [width,height] of [[1020,708],[1487,1018]]) {
    await app.evaluate(({BrowserWindow},size)=>BrowserWindow.getAllWindows().find(win=>win.getTitle()==='Lappy').setContentSize(...size),[width,height]);
    for(const theme of ['light','dark']) {
     await page.locator(`.theme-control [data-theme-choice="${theme}"]`).click();
     await page.locator('#operator-view').evaluate(el=>el.scrollTop=0);
+    const firstRow = await page.locator('.operator-card').evaluateAll(cards=>cards.filter(card=>card.offsetTop===cards[0].offsetTop).map(card=>card.dataset.operatorId));
+    assert.equal(firstRow.length,4);
     const cards=await page.locator('.operator-card').evaluateAll(cards=>cards.map(card=>{const r=card.getBoundingClientRect(),copy=card.querySelector('.operator-copy').getBoundingClientRect();return {ratio:r.width/r.height,labelInside:copy.left>=r.left&&copy.right<=r.right&&copy.bottom<=r.bottom,color:getComputedStyle(card.querySelector('strong')).color,overflow:card.scrollWidth>card.clientWidth+1};}));
-    assert.ok(cards.every(c=>Math.abs(c.ratio-.75)<.005&&c.labelInside&&!c.overflow&&c.color==='rgb(255, 255, 255)'),JSON.stringify(cards));
+    assert.ok(cards.every(c=>Math.abs(c.ratio-.75)<.005&&c.labelInside&&!c.overflow&&c.color===(theme==='light'?'rgb(52, 52, 53)':'rgb(240, 240, 240)')),JSON.stringify(cards));
     await page.waitForFunction(()=>[...document.querySelectorAll('.operator-card img')].slice(0,4).every(img=>img.complete&&img.naturalWidth>0));
     const centered = await page.evaluate(async () => {
      const {operators} = await window.desktopPet.getOperators();
@@ -34,13 +36,29 @@ fs.writeFileSync(bootstrap,`const {app}=require('electron');require('os').homedi
       const [l,t,r,b] = op.artworkComposition.focus;
       return Math.abs(img.x + (l+r)/2*img.width - (art.x+art.width/2)) < 2 &&
        Math.abs(img.y + (t+b)/2*img.height - (art.y+art.height*.44)) < 2 &&
-       parseFloat(getComputedStyle(card).borderTopWidth) > 0;
+       parseFloat(getComputedStyle(card.querySelector('.album-face')).borderTopWidth) > 0;
      });
     });
     assert.ok(centered, 'every focal subject is centered within its bordered card');
     await page.screenshot({path:path.join(output,`gallery-${theme}-${width}.png`),animations:'disabled'});
    }
   }
+  const last = page.locator('.operator-card').last();
+  await last.scrollIntoViewIfNeeded();
+  const pos=await page.locator('#operator-view').evaluate(el=>el.scrollTop);
+  assert.ok(pos>0);
+  const hitBoxBefore=await last.boundingBox();
+  for (const x of [8,hitBoxBefore.width-8]) for (const y of [8,hitBoxBefore.height-8]) {
+   await last.hover({position:{x,y}});
+   await page.waitForTimeout(110);
+   assert.deepEqual(await last.boundingBox(),hitBoxBefore);
+   assert.notEqual(await last.locator('.album-face').evaluate(el=>getComputedStyle(el).transform),'none');
+  }
+  await last.click();
+  assert.equal(await page.evaluate(()=>selectedOperatorId),await last.getAttribute('data-operator-id'));
+  await page.locator('#back-to-list').click();
+  assert.equal(await page.locator('#operator-view').evaluate(el=>el.scrollTop),pos);
+  assert.ok(await last.evaluate(el=>el===document.activeElement));
   assert.equal(await page.locator('.operator-card[aria-current="true"]').count(),0,'no current desktop pet before applying');
   await page.locator('.operator-card[data-operator-id="shu"]').click();
   assert.equal((await page.evaluate(()=>window.desktopPet.getOperators())).petActive,false,'preview does not start a pet');

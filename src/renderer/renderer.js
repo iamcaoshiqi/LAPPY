@@ -89,6 +89,7 @@ async function setReminderCompleted(id) {
 function setActiveView(viewName) {
   if (viewName !== 'home' && views.home.dataset.focusLayout === 'immersive') changeFocusLayout('leave');
   if (document.body.dataset.view !== viewName) resetHomeReminderSession();
+  resetAlbumTilt();
   previewRequest++;
   previewVideo.pause();
   document.body.dataset.view = viewName;
@@ -102,14 +103,24 @@ function setActiveView(viewName) {
     else item.removeAttribute('aria-current');
   });
 }
+let catalogReturn = null;
 function showOperatorList() {
   setActiveView('operator');
   document.body.classList.remove('detail-visible');
   operatorBanner.hidden = true;
   operatorListPage.hidden = false; operatorDetailPage.hidden = true;
-  renderOperatorGrid();
+  if (catalogReturn) {
+    views.operator.scrollTop = catalogReturn.scroll;
+    catalogReturn.card.focus({preventScroll:true});
+    catalogReturn = null;
+  } else {
+    renderOperatorGrid();
+  }
 }
 function showOperatorDetail(id, actionId='relax') {
+  const fromList = document.body.dataset.view === 'operator' && !operatorListPage.hidden;
+  const card = fromList && [...operatorGrid.querySelectorAll('.operator-card')].find(el=>el.dataset.operatorId===id);
+  catalogReturn = card ? {card,scroll:views.operator.scrollTop} : null;
   selectedOperatorId=id; selectedActionId=actionId;
   setActiveView('operator');
   document.body.classList.add('detail-visible');
@@ -117,6 +128,7 @@ function showOperatorDetail(id, actionId='relax') {
   operatorListPage.hidden=true; operatorDetailPage.hidden=false;
   renderDetail();
   document.querySelector('.detail-scroll').scrollTop=0;
+  $('#back-to-list').focus({preventScroll:true});
 }
 function renderCategoryTabs() {
   $('#category-tabs').replaceChildren(...categories.map(category=>{
@@ -138,7 +150,38 @@ window.desktopPet.onPetSelection(selection => {
   updateCurrentPetBadges();
   syncHomePetState(homeOperatorId, appliedOperatorId);
 });
+function bindAlbumTilt(grid) {
+  let face;
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  function reset() {
+    if (!face) return;
+    face.classList.remove('tilted');
+    face = null;
+  }
+  grid.addEventListener('pointermove', event => {
+    const card = event.target.closest('.large-mode .operator-card');
+    if (!card || motion.matches || event.pointerType === 'touch') return reset();
+    const next = card.querySelector('.album-face');
+    if (face !== next) reset();
+    face = next;
+    const rect = card.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / rect.width;
+    const y = (event.clientY - rect.top) / rect.height;
+    face.style.setProperty('--pitch', `${(0.5-y)*13}deg`);
+    face.style.setProperty('--yaw', `${(x-0.5)*13}deg`);
+    face.style.setProperty('--glint', `${x*100}% ${y*100}%`);
+    face.classList.add('tilted');
+  });
+  for (const event of ['pointerleave','pointercancel','focusout']) grid.addEventListener(event,reset);
+  window.addEventListener('blur',reset);
+  document.addEventListener('keydown',reset);
+  motion.addEventListener('change',reset);
+  return reset;
+}
+const resetAlbumTilt = bindAlbumTilt(operatorGrid);
 function renderOperatorGrid() {
+  resetAlbumTilt();
+  views.operator.scrollTop = 0;
   const keyword=operatorSearch.value.trim().toLowerCase();
   const filtered=operators.filter(op=>(selectedCategory==='全部'||op.category===selectedCategory)&&(!keyword||`${op.name} ${op.id} ${op.subtitle} ${op.avatarSubtitle}`.toLowerCase().includes(keyword)));
   operatorGrid.className=`operator-grid ${listMode}-mode`;
@@ -172,11 +215,16 @@ function renderOperatorGrid() {
     const current = document.createElement('span');
     current.className = 'operator-current';
     current.innerHTML = '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3 8 3 3 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>当前桌宠';
-    const hint = document.createElement('span');
-    hint.className = 'operator-preview-hint';
-    hint.setAttribute('aria-hidden', 'true');
-    hint.innerHTML = '<svg viewBox="0 0 16 16" fill="none"><path d="M4 12 12 4M4 4h8v8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    card.append(art,copy,current,hint);card.onclick=()=>showOperatorDetail(op.id);operatorGrid.append(card);
+    if (listMode === 'large') {
+      const face = document.createElement('span');
+      face.className = 'album-face';
+      face.append(art,copy,current);
+      card.append(face);
+    } else {
+      card.append(art,copy,current);
+    }
+    card.onclick=()=>showOperatorDetail(op.id);
+    operatorGrid.append(card);
   }
   updateCurrentPetBadges();
 }
@@ -252,7 +300,18 @@ function renderDetail() {
 }
 $('#back-to-list').onclick=showOperatorList;
 operatorSearch.addEventListener('input',renderOperatorGrid);
-for(const mode of ['large','avatar']) $(`#${mode}-list-mode`).onclick=()=>{listMode=mode;for(const m of ['large','avatar'])$(`#${m}-list-mode`).classList.toggle('active',m===mode);renderOperatorGrid();};
+for (const mode of ['large','avatar']) {
+  $(`#${mode}-list-mode`).onclick=()=>{
+    if (mode === listMode) return;
+    listMode=mode;
+    for (const button of document.querySelectorAll('.view-toggle button')) {
+      const active = button.id === `${mode}-list-mode`;
+      button.classList.toggle('active',active);
+      button.setAttribute('aria-pressed',String(active));
+    }
+    renderOperatorGrid();
+  };
+}
 navItems.forEach(item=>item.onclick=()=>item.dataset.view==='operator'?showOperatorList():setActiveView(item.dataset.view));
 $('#select-action').onclick = () => applyPet(getSelectedOperator(), selectedActionId);
 
