@@ -135,6 +135,7 @@ function updateCurrentPetBadges() {
 window.desktopPet.onPetSelection(selection => {
   appliedOperatorId = selection.petActive ? selection.operatorId : null;
   updateCurrentPetBadges();
+  syncHomePetState(homeOperatorId, appliedOperatorId);
 });
 function renderOperatorGrid() {
   const keyword=operatorSearch.value.trim().toLowerCase();
@@ -252,11 +253,7 @@ $('#back-to-list').onclick=showOperatorList;
 operatorSearch.addEventListener('input',renderOperatorGrid);
 for(const mode of ['large','avatar']) $(`#${mode}-list-mode`).onclick=()=>{listMode=mode;for(const m of ['large','avatar'])$(`#${m}-list-mode`).classList.toggle('active',m===mode);renderOperatorGrid();};
 navItems.forEach(item=>item.onclick=()=>item.dataset.view==='operator'?showOperatorList():setActiveView(item.dataset.view));
-$('#select-action').onclick=async event=>{
-  const button=event.currentTarget;button.disabled=true;button.textContent='正在设置…';
-  try{await window.desktopPet.showPet({operatorId:selectedOperatorId,actionId:selectedActionId});workbenchFeedback(getSelectedOperator().resourceNotice ? `已设置桌宠 · ${getSelectedOperator().resourceNotice}` : `${getAvatarTitle(getSelectedOperator())}已设为桌宠`);}
-  catch{workbenchFeedback('桌宠启动失败，请重试。');}finally{button.disabled=false;button.textContent='设为桌宠';}
-};
+$('#select-action').onclick = () => applyPet(getSelectedOperator(), selectedActionId);
 
 const reminderIconPaths = {
   once: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M16 3v4M8 3v4M4 11h16M9 16h2"/>',

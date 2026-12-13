@@ -164,13 +164,13 @@ async function checkClockSpacing(app, page) {
             const r = document.querySelector(selector).getBoundingClientRect();
             return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};
           };
-          return {card:rect('.home-focus-card'),quick:rect('.home-bottom>.wb-panel:first-child'),button:rect('#focus-start'),daily:rect('.focus-daily'),pet:rect('#home-show-pet'),overflow:document.documentElement.scrollWidth>innerWidth};
+          return {card:rect('.home-focus-card'),quick:rect('.home-dock'),button:rect('#focus-start'),daily:rect('.focus-daily'),pet:rect('#home-show-pet'),overflow:document.documentElement.scrollWidth>innerWidth};
         });
         assert.equal(bounds.overflow, false);
         assert.ok(bounds.button.right + 8 < bounds.daily.left, `${width}/${theme}: controls and daily summary fit`);
-        assert.ok(bounds.card.bottom <= bounds.pet.top, `${width}/${theme}: local and global controls separated`);
+        assert.ok(bounds.pet.bottom <= bounds.card.top, `${width}/${theme}: local and global controls separated`);
         assert.ok(bounds.button.left < bounds.card.left + bounds.card.width / 2);
-        assert.ok(Math.abs(bounds.quick.height-bounds.card.height)<1, 'home card heights align');
+        assert.ok(Math.abs(bounds.quick.bottom-bounds.card.bottom)<=1, 'dock and timer bottoms align');
         assert.equal((await state()).clock, '17:24');
         await page.evaluate(() => getSelection()?.removeAllRanges());
         await page.screenshot({path:path.join(output,`home-${width}-${theme}.png`)});

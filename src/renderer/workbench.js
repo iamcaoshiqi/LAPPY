@@ -243,6 +243,25 @@ document.addEventListener('visibilitychange', () => {
 homeReducedMotion.addEventListener('change', () => {
   if (homeReducedMotion.matches && homeFallAnimations.length) { resetHomeReminderSession();renderWorkbenchReminders(); }
 });
+let applyingPetId = null;
+function syncHomePetState(previewId, appliedId) {
+  const buttons = [...document.querySelectorAll('.home-portrait')];
+  const current = buttons.find(button => button.dataset.operatorId === appliedId && button.getAttribute('aria-checked') === 'true')
+    || buttons.find(button => button.dataset.operatorId === appliedId);
+  for (const button of buttons) {
+    button.querySelector('.home-avatar-check').hidden = button !== current;
+    if (button === current) button.setAttribute('aria-current', 'true');
+    else button.removeAttribute('aria-current');
+    button.setAttribute('aria-label', button.dataset.label + (button === current ? '，当前桌宠' : ''));
+  }
+  const apply = document.querySelector('#home-show-pet');
+  const applied = previewId && previewId === appliedId;
+  apply.disabled = !previewId || applied || !!applyingPetId;
+  apply.classList.toggle('applied', !!applied);
+  apply.textContent = applied ? '✓ 当前桌宠' : applyingPetId === previewId ? '正在设置…' : '设为桌宠';
+  document.querySelector('#select-action').disabled = !!applyingPetId;
+}
+
 function renderWorkbench() {
   const hour = new Date().getHours();
   document.querySelector('#home-greeting').textContent = hour < 12 ? '早上好，' : hour < 18 ? '下午好，' : '晚上好，';
@@ -276,7 +295,7 @@ function renderWorkbench() {
     button.dataset.operatorId = item.id;
     button.setAttribute('role', 'radio');
     button.setAttribute('aria-checked', String(selected));
-    button.setAttribute('aria-label', [getAvatarTitle(item), item.avatarSubtitle].filter(Boolean).join(' · '));
+    button.dataset.label = [getAvatarTitle(item), item.avatarSubtitle].filter(Boolean).join(' · ');
     button.tabIndex = selected ? 0 : -1;
     const img = document.createElement('img');
     img.src = item.portraitSrc;
@@ -291,12 +310,15 @@ function renderWorkbench() {
     const label = document.createElement('span');
     label.className = 'home-portrait-label';
     label.textContent = getAvatarTitle(item);
-    button.append(avatar, label);
+    const tooltip = document.createElement('span');
+    tooltip.className = 'dock-tooltip';
+    tooltip.append(label);
+    button.append(avatar, tooltip);
     if (item.avatarSubtitle) {
       const skin = document.createElement('small');
       skin.className = 'home-portrait-skin';
       skin.textContent = item.avatarSubtitle;
-      button.append(skin);
+      tooltip.append(skin);
     }
     button.addEventListener('click', () => {
       homeQuickChoices.activeSlot = index;
@@ -306,7 +328,7 @@ function renderWorkbench() {
     });
     portraits.append(button);
   }
-  document.querySelector('#home-show-pet').disabled = false;
+  syncHomePetState(homeOperatorId, appliedOperatorId);
   renderWorkbenchReminders();
 }
 const homePicker = document.querySelector('#home-picker');
@@ -347,12 +369,14 @@ function renderHomePicker() {
   document.querySelector('#home-picker-status').textContent = `找到 ${matches.length} 位干员`;
 }
 function positionHomePicker() {
-  const anchor = document.querySelector('#home-portraits').closest('.wb-panel').getBoundingClientRect();
-  homePicker.style.width = `${Math.min(440, anchor.width)}px`;
+  const anchor = document.querySelector('#home-portraits').closest('.home-dock').getBoundingClientRect();
+  homePicker.style.width = `${Math.min(440, Math.max(340, anchor.width))}px`;
   homePicker.style.left = `${Math.max(16, Math.min(anchor.left, innerWidth - homePicker.offsetWidth - 16))}px`;
   homePicker.style.top = `${Math.max(16, anchor.top - homePicker.offsetHeight - 12)}px`;
 }
 document.querySelector('#home-browse').addEventListener('click', () => {
+  const active = document.querySelector('.home-portrait[aria-checked=true]');
+  document.querySelector('#home-picker-title').textContent = '替换 ' + active.dataset.label;
   homePickerSearch.value = '';
   renderHomePicker();
   homePicker.returnValue = '';
@@ -395,19 +419,21 @@ document.querySelector('#home-all-reminders').addEventListener('click', () => se
 document.querySelector('#home-detail').addEventListener('click', () => {
   if (homeOperator()) showOperatorDetail(homeOperator().id, 'relax');
 });
-document.querySelector('#home-show-pet').addEventListener('click', async event => {
-  const operator = homeOperator();
-  if (!operator) return;
-  const button = event.currentTarget;
-  button.disabled = true;
-  button.textContent = '正在设置…';
+async function applyPet(operator, actionId) {
+  if (!operator || applyingPetId) return;
+  applyingPetId = operator.id;
+  syncHomePetState(homeOperatorId, appliedOperatorId);
   try {
-    await window.desktopPet.showPet({ operatorId: operator.id, actionId: 'relax' });
+    await window.desktopPet.showPet({ operatorId: operator.id, actionId });
     workbenchFeedback(operator.resourceNotice ? `已设置桌宠 · ${operator.resourceNotice}` : `${getAvatarTitle(operator)}已设为桌宠`);
   } catch {
     workbenchFeedback('桌宠启动失败，请重试。');
-  } finally { button.disabled = false; button.textContent = '设为桌宠'; }
-});
+  } finally {
+    applyingPetId = null;
+    syncHomePetState(homeOperatorId, appliedOperatorId);
+  }
+}
+document.querySelector('#home-show-pet').addEventListener('click', () => applyPet(homeOperator(), 'relax'));
 hideExpiredToggle.addEventListener('change', renderWorkbenchReminders);
 
 function saveFocus() {

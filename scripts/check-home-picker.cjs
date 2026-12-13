@@ -43,6 +43,34 @@ fs.writeFileSync(bootstrap,`const {app}=require('electron');require('os').homedi
   };
   assert.equal(await page.locator('.home-portrait').count(),4,'the strip reserves room for four readable names');
   await checkSlots(defaults, 0);
+  for (let i=0;i<2;i++) {
+   await page.locator('#sidebar-toggle').click();
+   await page.waitForTimeout(330);
+   const [dock,timer,rail]=await page.evaluate(()=>['.home-dock','.home-focus-card','.sidebar'].map(s=>document.querySelector(s).getBoundingClientRect().bottom));
+   assert.ok(Math.abs(dock-timer)<=1 && Math.abs(dock-rail)<=1);
+  }
+  const checked = page.locator('.home-portrait[aria-current=true]');
+  const preview = page.locator('.home-portrait[aria-checked=true]');
+  assert.equal(await page.locator('.home-avatar-check:visible').count(),0);
+  await page.locator('#home-show-pet').click();
+  await checked.waitFor();
+  assert.ok(await page.locator('#home-show-pet').isDisabled());
+  await page.locator('.home-portrait').nth(1).click();
+  await choose('shu');
+  assert.equal(await checked.getAttribute('data-operator-id'),'lappland');
+  assert.equal(await preview.getAttribute('data-operator-id'),'shu');
+  await page.locator('#home-detail').click();
+  await page.locator('#select-action').click();
+  await page.locator('.nav-item[data-view=home]').click();
+  assert.equal(await checked.getAttribute('data-operator-id'),'shu');
+  await choose('lappland');
+  assert.equal(await checked.count(),0);
+  await page.locator('#home-show-pet').click();
+  assert.equal(await checked.count(),1);
+  assert.equal(await checked.getAttribute('aria-checked'),'true');
+  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('/pet/pet.html')).close());
+  await checked.waitFor({state:'detached'});
+  assert.equal(await page.locator('.home-avatar-check:visible').count(),0);
   for(const theme of ['light','dark']) {
    await page.evaluate(() => {
     localStorage.removeItem('desktop-lappland:home-quick-choices');
@@ -60,11 +88,17 @@ fs.writeFileSync(bootstrap,`const {app}=require('electron');require('os').homedi
    assert.equal(await page.locator('#home-quote').textContent(),entries[2].introduction);
    await page.keyboard.press('Home');
    assert.equal(await page.locator('#home-name').textContent(),'拉普兰德');
-   const controls=await page.locator('.home-portrait').evaluateAll(els=>els.map(el=>({border:getComputedStyle(el).borderTopWidth,background:getComputedStyle(el).backgroundColor,overflow:el.scrollWidth>el.clientWidth+1})));
+   const controls=await page.locator('.home-portrait').evaluateAll(els=>els.map(el=>({border:getComputedStyle(el).borderTopWidth,background:getComputedStyle(el).backgroundColor,overflow:el.getBoundingClientRect().right>innerWidth})));
    assert.ok(controls.every(c=>c.border==='0px'&&c.background==='rgba(0, 0, 0, 0)'&&!c.overflow),JSON.stringify(controls));
+   const slot = page.locator('.home-portrait').nth(1);
+   const hit = await slot.boundingBox();
+   await slot.hover();
+   await page.waitForTimeout(220);
+   assert.deepEqual(await slot.boundingBox(),hit);
+   assert.ok(await slot.locator('.home-portrait-label').isVisible());
    await page.locator('#home-view h1').click();
    await page.screenshot({path:path.join(output,`home-${theme}.png`),animations:'disabled'});
-   await page.locator('#home-portraits').evaluate(el=>el.closest('.wb-panel').setAttribute('data-capture','home-picker'));
+   await page.locator('#home-portraits').evaluate(el=>el.closest('.home-dock').setAttribute('data-capture','home-picker'));
    await page.locator('[data-capture="home-picker"]').screenshot({path:path.join(output,`module-${theme}.png`),animations:'disabled'});
    await page.locator('#home-browse').click();
    await page.waitForSelector('#home-picker[open]');
@@ -136,7 +170,7 @@ fs.writeFileSync(bootstrap,`const {app}=require('electron');require('os').homedi
    assert.equal(await page.locator('#home-quote').textContent(), entry.introduction, entry.id);
   }
   await page.reload();await page.waitForSelector('.home-portrait');
-  assert.equal(await page.locator('#home-quote').textContent(),'别来无恙，我的盟友。');
+  assert.equal(await page.locator('#home-quote').textContent(),entries.at(-1).introduction);
   await page.evaluate(() => {
    homeOperator().introduction = '第一行\n第二行 <b>纯文本</b>';
    renderWorkbench();
