@@ -38,10 +38,21 @@ input::placeholder,textarea::placeholder { color:var(--wb-muted); }
 .operator-copy strong { font-size:16px; }
 .operator-copy small { font-size:12px;color:var(--wb-muted);line-height:1.5; }
 .operator-card:hover { border-color:var(--wb-accent-text); }
-.operator-grid.avatar-mode .operator-art { width:88px;height:88px;margin:44px auto 0;border-radius:50%;background:color-mix(in srgb,var(--wb-border) 28%,transparent); }
-.operator-grid.avatar-mode .operator-art>img { width:100%;height:100%;object-fit:contain;border-radius:inherit;padding:0; }
-.avatar-mode .operator-card[aria-current="true"] .operator-art { outline:2px solid var(--wb-accent);outline-offset:4px; }
-.operator-grid.avatar-mode .operator-copy { align-items:center;text-align:center; }
+#avatar-label { display:none; }
+.operator-list-page:has(.avatar-mode) { height:100%; display:flex; flex-direction:column; }
+.operator-grid.avatar-mode { display:block; flex:1; min-height:200px; overflow:auto; overscroll-behavior:contain; scrollbar-width:none; touch-action:none; user-select:none; }
+.honeycomb-field { position:relative; }
+.avatar-mode .operator-card { position:absolute; border:0; background:none; border-radius:50%; overflow:visible; box-shadow:none; scroll-margin:16px; }
+.avatar-mode .operator-art { position:relative; width:100%; height:100%; overflow:visible; border-radius:50%; background:color-mix(in srgb,var(--wb-surface) 64%,transparent); box-shadow:0 3px 10px var(--wb-frosted-shadow); pointer-events:none; transition:transform 180ms var(--ease-out); }
+.avatar-mode .operator-art>img { width:100%; height:100%; object-fit:contain; border-radius:inherit; }
+.avatar-mode .operator-card.magnified { z-index:2; }
+.avatar-mode .magnified .operator-art { box-shadow:0 0 0 2px var(--wb-accent),0 6px 22px var(--wb-frosted-shadow); }
+.avatar-mode .operator-card[aria-current=true]:not(:focus-visible) { outline:none; }
+.avatar-mode .operator-card:focus-visible .operator-art { outline:2px dashed var(--wb-accent); outline-offset:4px; }
+.avatar-mode .operator-card:focus-visible { outline:none; }
+.avatar-mode .operator-current:not([hidden]) { top:auto; left:auto; bottom:0; right:0; width:19px; height:19px; padding:2px; gap:0; font-size:0; border:2px solid var(--wb-surface); background:var(--wb-accent); color:var(--wb-surface); }
+.avatar-mode.dragging, .avatar-mode.dragging .operator-card { cursor:grabbing; }
+.avatar-mode + #avatar-label { display:block; margin:0; min-height:44px; font:600 21px/44px 'Songti SC','Noto Serif SC',serif; text-align:center; }
 .operator-grid.large-mode { grid-template-columns:repeat(4,minmax(0,1fr));gap:24px; }
 .large-mode .operator-card { aspect-ratio:3/4; border:0; border-radius:10px; background:none; box-shadow:none; overflow:visible; }
 .album-face { position:absolute; inset:0; border:1px solid var(--wb-frosted-edge); border-radius:inherit; overflow:hidden; background:var(--wb-surface); box-shadow:0 5px 16px var(--wb-frosted-shadow); pointer-events:none; }
@@ -315,7 +326,6 @@ body:not([data-view="home"]):not([data-view="operator"].detail-visible) .app-she
 .theme-control,
 .wb-panel,
 .view-toggle,
-.avatar-mode .operator-card,
 .wb-dialog,
 .home-picker {
   background: linear-gradient(145deg, var(--wb-frosted-shine), transparent 58%), var(--wb-frosted);
@@ -341,7 +351,7 @@ body:not([data-view="home"]):not([data-view="operator"].detail-visible) .app-she
   background:linear-gradient(145deg,var(--wb-frosted-shine),transparent 58%),var(--wb-frosted);
   box-shadow:inset 0 1px 0 var(--wb-frosted-shine);
 }
-.avatar-mode .operator-card:hover { border-color: var(--wb-accent-text); }
+
 .wb-dialog, .home-picker {
   --wb-frosted: color-mix(in srgb, var(--wb-surface) 84%, transparent);
 }
@@ -354,7 +364,6 @@ body:not([data-view="home"]):not([data-view="operator"].detail-visible) .app-she
   .theme-control,
   .wb-panel::after,
   .view-toggle,
-  .avatar-mode .operator-card,
   .wb-dialog,
   .home-picker {
     background: var(--wb-surface);

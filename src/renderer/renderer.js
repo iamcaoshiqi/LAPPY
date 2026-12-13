@@ -90,6 +90,7 @@ function setActiveView(viewName) {
   if (viewName !== 'home' && views.home.dataset.focusLayout === 'immersive') changeFocusLayout('leave');
   if (document.body.dataset.view !== viewName) resetHomeReminderSession();
   resetAlbumTilt();
+  honeycomb?.suspend();
   previewRequest++;
   previewVideo.pause();
   document.body.dataset.view = viewName;
@@ -104,6 +105,7 @@ function setActiveView(viewName) {
   });
 }
 let catalogReturn = null;
+let honeycomb;
 function showOperatorList() {
   setActiveView('operator');
   document.body.classList.remove('detail-visible');
@@ -181,7 +183,11 @@ function bindAlbumTilt(grid) {
 const resetAlbumTilt = bindAlbumTilt(operatorGrid);
 function renderOperatorGrid() {
   resetAlbumTilt();
+  honeycomb?.destroy();
+  honeycomb = null;
+  $('#avatar-label').textContent = '';
   views.operator.scrollTop = 0;
+  operatorGrid.scrollTo(0,0);
   const keyword=operatorSearch.value.trim().toLowerCase();
   const filtered=operators.filter(op=>(selectedCategory==='全部'||op.category===selectedCategory)&&(!keyword||`${op.name} ${op.id} ${op.subtitle} ${op.avatarSubtitle}`.toLowerCase().includes(keyword)));
   operatorGrid.className=`operator-grid ${listMode}-mode`;
@@ -221,12 +227,16 @@ function renderOperatorGrid() {
       face.append(art,copy,current);
       card.append(face);
     } else {
-      card.append(art,copy,current);
+      card.setAttribute('aria-label', [getAvatarTitle(op),op.avatarSubtitle].filter(Boolean).join(' · '));
+      img.draggable = false;
+      art.append(current);
+      card.append(art);
     }
     card.onclick=()=>showOperatorDetail(op.id);
     operatorGrid.append(card);
   }
   updateCurrentPetBadges();
+  if (listMode === 'avatar') honeycomb = bindHoneycomb(operatorGrid,$('#avatar-label'));
 }
 function updatePreview() {
   const action=getSelectedAction();if (!action) return;
