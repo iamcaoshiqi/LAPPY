@@ -26,17 +26,19 @@ try {
  await page.screenshot({path:outputDir+'/workbench-light.png'});
  console.log('initial', await page.locator('#home-view').isVisible(), await page.locator('.home-portrait').count());
  await page.locator('.theme-control [data-theme-choice="dark"]').click();
- await page.reload(); await page.waitForSelector('.home-portrait');
+ await page.reload(); await page.waitForSelector('.home-portrait',{state:'attached'});
  assert.equal(await page.locator('html').getAttribute('data-appearance'),'dark');
  await page.screenshot({path:outputDir+'/workbench-dark.png'});
  await page.locator('#focus-start').click();
  assert.equal(await page.locator('#focus-status').textContent(),'专注中');
  await page.locator('#focus-start').click();
  assert.equal(await page.locator('#focus-status').textContent(),'已暂停');
- await page.reload(); await page.waitForSelector('.home-portrait');
+ await page.reload(); await page.waitForSelector('.home-portrait',{state:'attached'});
  assert.equal(await page.locator('#focus-status').textContent(),'已暂停');
  await page.locator('#focus-end').click();
- await page.locator('#focus-end-dialog button[value="end"]').click();
+ await page.locator('#focus-end-handle').press('End');
+ await page.locator('#focus-end-handle').press('Enter');
+ await page.waitForFunction(()=>focusTimer.status==='ready');
  await page.locator('.nav-item[data-view="operator"]').click();
  assert.ok(await page.locator('#operator-grid.large-mode').isVisible());
  assert.equal(await page.locator('.nav-item.active').getAttribute('data-view'),'operator');
@@ -44,11 +46,19 @@ try {
  await page.locator('#operator-search').fill('no-such-operator');
  assert.equal(await page.locator('.operator-card').count(),0);
  await page.locator('.nav-item[data-view="home"]').click();
+ async function replaceQuickChoice(id){
+  await page.locator('#home-browse').click();
+  await page.locator('#home-picker-search').fill(id);
+  await page.locator('.home-picker-choice').first().click();
+  await page.waitForFunction(()=>document.querySelector('#home-browse').getAttribute('aria-expanded')==='false');
+ }
  await page.locator('.home-portrait').nth(2).click();
+ await replaceQuickChoice('wisadel');
  assert.ok(await page.locator('#home-view').isVisible());
  assert.equal(await page.locator('#home-name').textContent(),'维什戴尔');
- await page.reload(); await page.waitForSelector('.home-portrait');
+ await page.reload(); await page.waitForSelector('.home-portrait',{state:'attached'});
  assert.equal(await page.locator('#home-name').textContent(),'维什戴尔');
+ await page.waitForSelector('.home-art[data-artwork=wisadel] img');
  const homeArt=await page.locator('.home-art img').getAttribute('src');
  assert.ok(decodeURI(homeArt).includes('立绘/wisadel.png'));
  await page.locator('#home-detail').click();
@@ -74,12 +84,12 @@ try {
  const assets=await page.locator('#home-view img,.sidebar img').evaluateAll(images=>images.map(img=>({src:img.getAttribute('src'),loaded:img.complete&&img.naturalWidth>0,width:img.getBoundingClientRect().width,height:img.getBoundingClientRect().height})));
  assert.ok(assets.every(x=>x.loaded&&x.width>0&&x.height>0));
  await page.locator('#sidebar-toggle').click();
- await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Lappy').setContentSize(1487,1058));
+ await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Lappy').setContentSize(1487,1018));
  await page.locator('.theme-control [data-theme-choice="light"]').click();
  await page.screenshot({path:outputDir+'/workbench-light-large.png'});
  await page.locator('.theme-control [data-theme-choice="dark"]').click();
  await page.screenshot({path:outputDir+'/workbench-dark-large.png'});
- await page.locator('#home-all-reminders').click();
+ await page.locator('#home-reminder-toggle').click();
  await page.locator('#reminder-content').fill('工作台验收提醒');
  await page.locator('#reminder-repeat-trigger').click();
  await page.getByRole('option',{name:'每天',exact:true}).click();
@@ -113,7 +123,7 @@ try {
   await page.screenshot({path:outputDir+`/reminders-${theme}.png`});
   await page.locator('.nav-item[data-view="settings"]').click();
   await page.screenshot({path:outputDir+`/settings-${theme}.png`});
-  await page.waitForFunction(()=>document.querySelector('.app-icon-row img').naturalWidth>0);
+  await page.waitForFunction(()=>document.querySelector('#about-open img').naturalWidth>0);
   await page.locator('#settings-top').uncheck();
   assert.equal((await page.evaluate(()=>window.desktopPet.getPreferences())).petAlwaysOnTop,false);
   await page.locator('#settings-top').check();
@@ -125,7 +135,9 @@ try {
   await page.locator('#focus-page-start').click();
   assert.equal(await page.locator('#focus-page-status').textContent(),'已暂停');
   await page.locator('#focus-page-end').click();
-  await page.locator('#focus-end-dialog button[value="end"]').click();
+  await page.locator('#focus-end-handle').press('End');
+ await page.locator('#focus-end-handle').press('Enter');
+ await page.waitForFunction(()=>focusTimer.status==='ready');
   await page.locator('.nav-item[data-view="home"]').click();
  }
  await page.locator('.nav-item[data-view="reminders"]').click();
@@ -178,7 +190,7 @@ try {
   assert.ok(op.actions.every(action => decodeURI(action.src).toLowerCase().includes(`/${expected}/`)));
  }
  await page.evaluate(()=>localStorage.setItem('desktop-lappland:home-operator','removed-operator'));
- await page.reload(); await page.waitForSelector('.home-portrait');
+ await page.reload(); await page.waitForSelector('.home-portrait',{state:'attached'});
  assert.equal(await page.locator('#home-name').textContent(),'拉普兰德');
  const mediaLoaded=await page.evaluate(async () => {
   const {operators}=await window.desktopPet.getOperators();
@@ -187,7 +199,7 @@ try {
  });
  assert.ok(mediaLoaded.every(Boolean));
  assert.deepEqual(errors,[]);
- await page.locator('.home-portrait[data-operator-id="shu"]').click();
+ await replaceQuickChoice('shu');
  await app.close();
  app=await electron.launch(launchOptions);
  const reopened=await app.firstWindow();

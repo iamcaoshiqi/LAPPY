@@ -41,6 +41,12 @@ fs.writeFileSync(bootstrap, `const {app}=require('electron');require('node:os').
           await page.locator(selector).click({trial:true});
         }
         await page.locator('.nav-item[data-view="home"]').click();
+        const aligned = await page.evaluate(()=>{
+          const rect=s=>document.querySelector(s).getBoundingClientRect();
+          return Math.abs(rect('.home-dock').bottom-rect('.home-focus-card').bottom)<=1 &&
+            rect('.home-dock').bottom<=innerHeight+1 && rect('.home-dock').right<rect('.home-focus-card').left;
+        });
+        assert.ok(aligned, `Dock and timer fit at ${width}×${height}/${theme}`);
         await page.locator('#focus-settings').click();
         await page.locator('#focus-page-start').click();
         assert.equal(await page.locator('#focus-page-status').textContent(),'专注中');
@@ -52,7 +58,7 @@ fs.writeFileSync(bootstrap, `const {app}=require('electron');require('node:os').
         });
         fs.writeFileSync(path.join(output,`${width}-${height}-${theme}.png`),Buffer.from(capture,'base64'));
         await page.locator('#focus-back').click();
-        await page.evaluate(() => {focusTimer.end();renderFocus();});
+        await page.evaluate(() => {focusTimer.end();changeFocusLayout('end');renderFocus();});
       }
       console.log(`PASS: key actions accessible at ${width}×${height}, both themes`);
     }
