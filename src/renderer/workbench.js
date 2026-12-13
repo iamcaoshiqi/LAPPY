@@ -328,6 +328,7 @@ function renderWorkbench() {
     });
     portraits.append(button);
   }
+  document.querySelector('#home-browse').disabled = !choices.length;
   syncHomePetState(homeOperatorId, appliedOperatorId);
   renderWorkbenchReminders();
 }
@@ -376,6 +377,7 @@ function positionHomePicker() {
 }
 document.querySelector('#home-browse').addEventListener('click', () => {
   const active = document.querySelector('.home-portrait[aria-checked=true]');
+  if (!active) return;
   document.querySelector('#home-picker-title').textContent = '替换 ' + active.dataset.label;
   homePickerSearch.value = '';
   renderHomePicker();
@@ -453,6 +455,7 @@ function showFocusControls() {
 }
 
 function changeFocusLayout(event) {
+  const previousFocus = document.activeElement.id;
   const mode = nextFocusLayout(homeView.dataset.focusLayout,event);
   const immersive = mode === 'immersive';
   homeView.dataset.focusLayout = mode;
@@ -469,8 +472,11 @@ function changeFocusLayout(event) {
     // Pointer entry leaves the controls free to fade. Keyboard users keep focus.
     if (document.body.dataset.input === 'keyboard') exitFocus.focus();
   } else if (event === 'exit') immerseFocus.focus();
-  else if ((event === 'end' || event === 'finish') && document.body.dataset.view === 'home' &&
-    document.activeElement === document.body) document.querySelector('#focus-start').focus();
+  else if (event === 'end' || (event === 'finish' &&
+    ['focus-end','focus-page-end','focus-expand','focus-immerse','focus-exit'].includes(previousFocus))) {
+    if (document.body.dataset.view === 'home') document.querySelector('#focus-start').focus();
+    if (document.body.dataset.view === 'focus') document.querySelector('#focus-page-start').focus();
+  }
 }
 expandFocus.onclick = () => changeFocusLayout(homeView.dataset.focusLayout === 'compact' ? 'expand' : 'collapse');
 immerseFocus.onclick = () => changeFocusLayout('immerse');
@@ -525,7 +531,10 @@ function renderFocus() {
   document.querySelector('#focus-total').textContent = ((Number(focusTotals[formatDateValue(new Date())]) || 0) / 3600).toFixed(1).replace(/\.0$/, '');
 }
 document.querySelector('#focus-start').addEventListener('click', () => {
+  const wasRunning = focusTimer.status === 'running';
   renderFocus();
+  // A stale pause click after wake must not start another session.
+  if (wasRunning && focusTimer.status === 'finished') return;
   if (focusTimer.status === 'running') focusTimer.pause();
   else {
     const resume = focusTimer.status === 'paused';

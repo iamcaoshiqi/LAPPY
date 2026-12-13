@@ -224,7 +224,12 @@ function renderOperatorGrid() {
     if (listMode === 'large') {
       const face = document.createElement('span');
       face.className = 'album-face';
-      face.append(art,copy,current);
+      // Blur the same crop inside the tilting surface. A transformed backdrop
+      // can lose its gradient mask in Chromium and obscure the illustration.
+      const frost = document.createElement('span');
+      frost.className = 'album-frost';
+      frost.append(img.cloneNode());
+      face.append(art,frost,copy,current);
       card.append(face);
     } else {
       card.setAttribute('aria-label', [getAvatarTitle(op),op.avatarSubtitle].filter(Boolean).join(' · '));

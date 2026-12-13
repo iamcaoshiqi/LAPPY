@@ -66,6 +66,23 @@ async function checkClockSpacing(app, page) {
     assert.equal(unchangedStatusMutations, 0, 'unchanged timer status does not repeatedly announce through the live region');
     assert.equal(await page.locator('.home-focus-card .focus-ring').count(), 0);
     assert.ok(await page.locator('#focus-timeline').isVisible());
+    const stalePause = await page.evaluate(()=>{
+      const previous = focusTimer;
+      const previousTotals = focusTotals;
+      focusTimer = new FocusTimer(60);
+      focusTimer.start();
+      renderFocus();
+      focusTimer.deadline = Date.now() - 1;
+      document.querySelector('#focus-start').click();
+      const status = focusTimer.status;
+      focusTimer = previous;
+      focusTotals = previousTotals;
+      changeFocusLayout('finish');
+      saveFocus();
+      renderFocus();
+      return status;
+    });
+    assert.equal(stalePause,'finished','pause just after wake should not start another session');
     await page.locator('#focus-start').focus();
     await page.keyboard.press('Enter');
     assert.equal((await state()).status, 'running');
@@ -111,6 +128,7 @@ async function checkClockSpacing(app, page) {
     await page.locator('#focus-end-handle').press('Enter');
     await page.waitForFunction(() => focusTimer.status === 'ready');
     assert.equal((await state()).status, 'ready');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'focus-start');
     assert.equal((await state()).total, elapsed);
     await page.evaluate(() => {
       focusTimer = new FocusTimer(60, { duration: 60, seconds: 1, status: 'running', deadline: Date.now() + 450 });
@@ -138,6 +156,7 @@ async function checkClockSpacing(app, page) {
     await page.locator('#focus-end-handle').press('End');
     await page.locator('#focus-end-handle').press('Enter');
     await page.waitForFunction(() => focusTimer.status === 'ready');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'focus-page-start');
     await page.locator('#focus-duration-presets [data-minutes="30"]').click();
     await page.locator('#focus-goal').click();
     await page.locator('#focus-goal-menu [data-hours="4"]').click();

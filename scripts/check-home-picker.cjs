@@ -90,11 +90,17 @@ fs.writeFileSync(bootstrap,`const {app}=require('electron');require('os').homedi
    assert.equal(await page.locator('#home-name').textContent(),'拉普兰德');
    const controls=await page.locator('.home-portrait').evaluateAll(els=>els.map(el=>({border:getComputedStyle(el).borderTopWidth,background:getComputedStyle(el).backgroundColor,overflow:el.getBoundingClientRect().right>innerWidth})));
    assert.ok(controls.every(c=>c.border==='0px'&&c.background==='rgba(0, 0, 0, 0)'&&!c.overflow),JSON.stringify(controls));
-   const slot = page.locator('.home-portrait').nth(1);
+   await page.locator('#home-view h1').click();
+   const slot = page.locator('.home-portrait').first();
    const hit = await slot.boundingBox();
    await slot.hover();
    await page.waitForTimeout(220);
    assert.deepEqual(await slot.boundingBox(),hit);
+   assert.ok(await slot.evaluate(button=>{
+    const next=button.nextElementSibling;
+    const rect=next.getBoundingClientRect();
+    return document.elementFromPoint(rect.x+2,rect.y+rect.height/2).closest('.home-portrait')===next;
+   }),'a magnified avatar must not take over the next slot');
    assert.ok(await slot.locator('.home-portrait-label').isVisible());
    await page.locator('#home-view h1').click();
    await page.screenshot({path:path.join(output,`home-${theme}.png`),animations:'disabled'});

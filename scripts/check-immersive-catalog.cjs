@@ -26,7 +26,7 @@ fs.writeFileSync(bootstrap,`const {app}=require('electron');require('os').homedi
     assert.equal(firstRow.length,4);
     const cards=await page.locator('.operator-card').evaluateAll(cards=>cards.map(card=>{const r=card.getBoundingClientRect(),copy=card.querySelector('.operator-copy').getBoundingClientRect();return {ratio:r.width/r.height,labelInside:copy.left>=r.left&&copy.right<=r.right&&copy.bottom<=r.bottom,color:getComputedStyle(card.querySelector('strong')).color,overflow:card.scrollWidth>card.clientWidth+1};}));
     assert.ok(cards.every(c=>Math.abs(c.ratio-.75)<.005&&c.labelInside&&!c.overflow&&c.color===(theme==='light'?'rgb(52, 52, 53)':'rgb(240, 240, 240)')),JSON.stringify(cards));
-    await page.waitForFunction(()=>[...document.querySelectorAll('.operator-card img')].slice(0,4).every(img=>img.complete&&img.naturalWidth>0));
+    await page.waitForFunction(()=>[...document.querySelectorAll('.operator-card .operator-art img')].slice(0,4).every(img=>img.complete&&img.naturalWidth>0));
     const centered = await page.evaluate(async () => {
      const {operators} = await window.desktopPet.getOperators();
      return operators.filter(op => !op.artworkMissing).every(op => {
