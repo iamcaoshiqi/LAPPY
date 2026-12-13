@@ -21,6 +21,28 @@
     };
   }
 
+  function getHomeArtBounds(view) {
+    // The panel width and bottom row are reserved even while their contents are hidden.
+    const canvas = view.querySelector('.home-art').getBoundingClientRect();
+    const left = view.querySelector('.home-heading').getBoundingClientRect().right + 14;
+    const right = view.querySelector('.today-panel').getBoundingClientRect().left - 14;
+    const top = view.getBoundingClientRect().top + 4;
+    const bottom = view.querySelector('.home-bottom').getBoundingClientRect().top - 14;
+    return { x:left - canvas.left, y:top - canvas.top, width:Math.max(1,right-left), height:Math.max(1,bottom-top) };
+  }
+
+  function keepPreviousScene(element) {
+    element.parentElement.querySelector('.previous-art')?.remove();
+    if (!element.firstElementChild || document.hidden || !element.offsetWidth ||
+        matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const previous = element.cloneNode(false);
+    previous.classList.replace('home-art', 'previous-art');
+    previous.append(...element.childNodes);
+    element.after(previous);
+    previous.animate([{opacity:1}, {opacity:0}], {duration:380, easing:'ease-in-out'})
+      .finished.finally(() => previous.remove());
+  }
+
   async function renderArtwork(element, operator) {
     if (!element.layoutArtwork) {
       const home = element.classList.contains('home-art');
@@ -34,12 +56,16 @@
         if (!image) return;
         const canvas = element.getBoundingClientRect();
         if (!canvas.width || !canvas.height) return;
-        const headingRect = heading.getBoundingClientRect();
-        const right = rightPanel ? rightPanel.getBoundingClientRect().left - 14 : view.getBoundingClientRect().right - 26;
-        const left = headingRect.right + 14;
-        const top = view.getBoundingClientRect().top + 4;
-        const bottom = lowerPanel.getBoundingClientRect().top + (scroll?.scrollTop || 0) - 14;
-        const gap = { x: left - canvas.left, y: top - canvas.top, width: Math.max(1, right - left), height: Math.max(1, bottom - top) };
+        let gap;
+        if (home) {
+          gap = getHomeArtBounds(view);
+        } else {
+          const left = heading.getBoundingClientRect().right + 14;
+          const top = view.getBoundingClientRect().top + 4;
+          gap = { x:left - canvas.left, y:top - canvas.top,
+            width:Math.max(1,view.getBoundingClientRect().right - 26 - left),
+            height:Math.max(1,lowerPanel.getBoundingClientRect().top + scroll.scrollTop - 14 - top) };
+        }
         const composition = element.artworkComposition;
         const placement = composition[home ? 'home' : 'detail'];
         const frame = composeArtwork(canvas.width, canvas.height, gap, composition.focus, placement);
@@ -89,6 +115,15 @@
     element.artworkComposition = missing
       ? { ...fallback, focus: [0, 0, 1, 1] }
       : operator.artworkComposition || fallback;
+    if (element.classList.contains('home-art')) {
+      keepPreviousScene(element);
+      element.style.setProperty('--ambient', `url("${image.src}")`);
+      if (missing) {
+        const notice = document.querySelector('#home-resource-notice');
+        notice.textContent = operator.resourceNotice || '立绘暂时无法加载';
+        notice.hidden = false;
+      }
+    }
     element.replaceChildren(image);
     const fullScene = element.classList.contains('home-art') && !!element.artworkComposition.home.fullScene;
     const sky = fullScene && operator.id === 'aphrissa';

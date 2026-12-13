@@ -241,6 +241,10 @@ function renderWorkbench() {
   notice.textContent = operator.resourceNotice;
   notice.hidden = !operator.resourceNotice;
   document.querySelector('#home-name').textContent = getAvatarTitle(operator);
+  const skin = document.querySelector('#home-skin');
+  skin.textContent = operator.avatarSubtitle || '';
+  skin.hidden = !skin.textContent;
+  document.querySelector('#home-name').classList.toggle('long', getAvatarTitle(operator).length > 5);
   document.querySelector('#home-english').textContent = operator.subtitle;
   document.querySelector('#home-quote').textContent = operator.introduction || '';
   const portraits = document.querySelector('#home-portraits');

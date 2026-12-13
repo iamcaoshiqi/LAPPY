@@ -60,10 +60,15 @@
           <div class="home-art" aria-hidden="true"></div>
           <div class="home-top">
             <section class="home-heading">
-              <h1><span id="home-greeting">晚上好，</span><br>博士。</h1>
+              <h1><span id="home-greeting">晚上好，</span>博士。</h1>
               <h2 id="home-name">拉普兰德</h2><p class="home-english" id="home-english">Lappland</p>
+              <p id="home-skin" hidden></p>
               <p class="home-quote" id="home-quote"></p>
-              <button class="wb-button small" id="home-detail">查看详情</button>
+              <div class="home-actions">
+                <button class="wb-button primary small" id="home-show-pet" disabled>设为桌宠</button>
+                <button class="wb-button small" id="home-detail">查看详情 <span aria-hidden="true">↗</span></button>
+              </div>
+              <p id="home-resource-notice" class="resource-notice" hidden></p>
             </section>
             <section class="wb-panel today-panel"><h2>今日提醒</h2><div id="home-reminders" role="list" aria-label="今日提醒"></div><p id="home-reminder-status" class="sr-only" role="status" aria-live="polite"></p><button class="wb-link" id="home-all-reminders">查看全部提醒</button></section>
           </div>
@@ -83,7 +88,6 @@
               </div>
             </section>
           </div>
-          <footer class="home-footer"><p id="home-resource-notice" class="resource-notice" hidden></p><button class="wb-button primary" id="home-show-pet" disabled>设为桌宠</button></footer>
         </section>
         <section class="view" id="operator-view">
           <div id="operator-banner" class="detail-art" aria-hidden="true" hidden></div>

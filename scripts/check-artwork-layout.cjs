@@ -16,6 +16,8 @@ async function checkQuickSwitches(page) {
     return image?.complete && image.naturalWidth > 0 && image.currentSrc === homeOperator().artworkSrc;
   });
   await waitForSelection();
+  const artId = () => page.locator('.home-art').getAttribute('data-artwork');
+  assert.equal(await artId(), 'lappland');
   // Hold the second slot's real decode while we switch back or select a third slot.
   for (const nextSlot of [0, 2]) {
     const { before, during } = await page.evaluate(() => {
@@ -48,6 +50,7 @@ async function checkQuickSwitches(page) {
     await slots.nth(nextSlot).click();
     await waitForSelection();
     await page.evaluate(() => window.finishSlowArtwork());
+    if (!nextSlot) assert.equal(await artId(), 'lappland');
     assert.ok(await page.evaluate(() => document.querySelector('.home-art img').currentSrc === homeOperator().artworkSrc),
       'a late decode must not replace the most recent selection');
   }
@@ -65,6 +68,7 @@ async function checkQuickSwitches(page) {
     page.on('pageerror', error => errors.push(error.message));
     await page.waitForSelector('.home-portrait');
     await checkQuickSwitches(page);
+    assert.equal(await page.locator('.home-heading #home-show-pet').count(), 1);
     const { operators } = await page.evaluate(() => window.desktopPet.getOperators());
     async function verifyComposition(selector, source, label) {
       await page.waitForFunction(({selector, source}) =>
@@ -81,6 +85,9 @@ async function checkQuickSwitches(page) {
         const composition = el.artworkComposition;
         const [l, t, r, b] = composition[home ? 'home' : 'detail'].focus ?? composition.focus;
         return {
+          safe: !home || (view.querySelector('#home-show-pet').getBoundingClientRect().bottom < lower.top &&
+            view.querySelector('#home-detail').getBoundingClientRect().right <= heading.right + 1 &&
+            image.width >= canvas.width * 0.78),
           subject: { x: image.x + l * image.width, y: image.y + t * image.height, right: image.x + r * image.width, bottom: image.y + b * image.height },
           gap: { x: heading.right + 14, y: view.getBoundingClientRect().top + 4, right: right - (home ? 14 : 26), bottom: lower.top - 14 },
           canvasWidth: canvas.width, canvasHeight: canvas.height, viewWidth: view.clientWidth, imageWidth: image.width,
@@ -88,9 +95,10 @@ async function checkQuickSwitches(page) {
         };
       });
       const { subject: s, gap: g } = result;
+      assert.ok(result.safe, label + ' needs room for the portrait and actions');
       const tolerance = 0.5;
       assert.ok(s.x >= g.x - tolerance && s.y >= g.y - tolerance && s.right <= g.right + tolerance && s.bottom <= g.bottom + tolerance,
-        `${label}: focal subject encroaches on the UI gutters`);
+        `${label}: focal subject encroaches on the UI gutters ${JSON.stringify({s,g})}`);
       assert.ok(result.canvasWidth >= result.viewWidth, `${label}: background must span the page`);
       // A compact window can reach the available width between controls before the page-size target.
       const fillsAvailableWidth = Math.abs((s.right - s.x) - (g.right - g.x)) <= tolerance;
