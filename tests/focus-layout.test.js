@@ -2,8 +2,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { nextFocusLayout } = require('../src/renderer/focus-layout');
 
-test('only new sessions and restored active timers auto-expand', () => {
-  for (const event of ['start','restore','expand']) assert.equal(nextFocusLayout('compact',event),'expanded');
+test('starting or restoring stays compact until the user expands', () => {
+  for (const event of ['start','restore']) assert.equal(nextFocusLayout('compact',event),'compact');
+  assert.equal(nextFocusLayout('compact','expand'),'expanded');
   assert.equal(nextFocusLayout('expanded','collapse'),'compact');
   for (const mode of ['compact','expanded','immersive']) {
     for (const event of ['pause','resume','tick','cancel']) assert.equal(nextFocusLayout(mode,event),mode);

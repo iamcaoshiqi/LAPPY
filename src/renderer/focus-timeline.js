@@ -51,7 +51,7 @@ class FocusTimeline {
   }
 
   canAnimate() {
-    return this.timer?.status === 'running' && !document.hidden &&
+    return this.timer?.status === 'running' && !this.element.hidden && !document.hidden &&
       this.view.classList.contains('view-active') && !this.motion.matches;
   }
 
@@ -63,7 +63,7 @@ class FocusTimeline {
       this.duration = timer.duration;
     }
     this.timer = timer;
-    this.paint();
+    if (!this.element.hidden) this.paint();
     if (this.canAnimate()) {
       if (!this.frame) this.frame = requestAnimationFrame(this.animate);
     } else if (this.frame) {

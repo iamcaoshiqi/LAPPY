@@ -1,3 +1,4 @@
+const selectTheme = require('./select-theme.cjs');
 const { _electron } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -40,7 +41,7 @@ const geometry = page => page.evaluate(() => ({
     for (const size of [[1020,740],[1201,901],[1440,960]]) {
       await app.evaluate(({BrowserWindow},size)=>BrowserWindow.getAllWindows()[0].setContentSize(...size),size);
       for (const theme of ['light','dark']) {
-        await page.locator(`.theme-control [data-theme-choice=${theme}]`).click();
+        await selectTheme(page, theme);
         await settled(page);
         const before=await geometry(page);
         const labelsFit=await page.locator('.nav-item').evaluateAll(buttons=>buttons.every(button=>button.querySelector('span').getBoundingClientRect().right<=button.getBoundingClientRect().right-1));
@@ -144,7 +145,7 @@ const geometry = page => page.evaluate(() => ({
       for (const variant of ['a','b','c']) {
         await page.evaluate(variant=>SidebarStudies.apply(variant),variant);
         for (const theme of ['dark','light']) {
-          await page.locator(`.theme-control [data-theme-choice=${theme}]`).click();
+          await selectTheme(page, theme);
           await page.evaluate(()=>document.fonts.ready);
           await page.screenshot({path:path.join(output,`${variant}-${theme}.png`)});
           await page.locator('.sidebar').screenshot({path:path.join(output,`${variant}-${theme}-sidebar.png`)});
@@ -154,7 +155,7 @@ const geometry = page => page.evaluate(() => ({
           await page.locator('.sidebar').screenshot({path:path.join(output,`${variant}-${theme}-collapsed.png`)});
           await page.locator('#sidebar-toggle').click();
         }
-        await page.locator('.theme-control [data-theme-choice=dark]').click();
+        await selectTheme(page, 'dark');
         await page.locator('#sidebar-toggle').click();
         assert.equal((await geometry(page)).width,76);
         await page.locator('.sidebar').screenshot({path:path.join(output,`${variant}-collapsed.png`)});

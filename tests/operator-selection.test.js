@@ -7,6 +7,22 @@ const { createOperatorCatalog } = require('../src/operator-catalog');
 const { resolveHomeOperator } = require('../src/renderer/operator-selection');
 const root = path.resolve(__dirname, '..');
 const catalog = createOperatorCatalog(root);
+test('outfits share their operator signature and retain English text without assets', () => {
+  const signatures = require('../src/data/signatures.json');
+  const missing = createOperatorCatalog(path.join(root, 'missing-app'), path.join(root, '资源'));
+  for (const [index, operator] of catalog.entries()) {
+    const id = operator.id.split('_skin_')[0];
+    if (signatures[id]) {
+      assert.equal(fileURLToPath(operator.signature.src),
+        path.join(root, 'src', 'renderer', 'assets', 'signatures', `${id}.png`));
+      assert.ok(operator.signature.width > 0 && operator.signature.height > 0);
+      assert.match(operator.signature.color, /^#[0-9a-f]{6}$/i);
+    }
+    assert.equal(missing[index].signature, null);
+    assert.equal(missing[index].subtitle, operator.subtitle);
+  }
+});
+
 test('retains catalog identities and maps available playback and artwork', () => {
   assert.equal(catalog.length, 27);
   assert.equal(new Set(catalog.map(op => op.id)).size, catalog.length);

@@ -4,12 +4,7 @@ const { pathToFileURL } = require('node:url');
 const snapshot = require('./data/operator-catalog.json');
 const previewLayouts = require('./data/action-preview-layout.json');
 const artworkLayouts = require('./data/artwork-layout.json');
-
-const subtitles = {
-  lappland: 'Lappland', splappland: 'Lappland the Decadenza',
-  shu: 'Shu', deepcolor: 'Deepcolor', ptilopsis: 'Ptilopsis',
-  wisadel: "Wis'adel", ulpianus: 'Ulpianus', zuole: 'Zuo Le'
-};
+const signatures = require('./data/signatures.json');
 
 const actionPresets = [
   { id: 'relax', name: '待机', label: 'Relax', playback: 'Loop' },
@@ -22,9 +17,9 @@ function buildOperatorCatalog(resourceRoot) {
   // Preserve existing capitalized directories on case-sensitive filesystems.
   const directories = fs.existsSync(resourceRoot) ? fs.readdirSync(resourceRoot, { withFileTypes: true })
     .filter(item => item.isDirectory()).map(item => item.name) : [];
-  return snapshot.entries.map(({ id, name, skin, introduction, category }) => ({
+  return snapshot.entries.map(({ id, name, englishName, skin, introduction, category }) => ({
     id, name, skin, introduction: introduction || '',
-    subtitle: subtitles[id.split('_skin_')[0]] || '',
+    subtitle: englishName || '',
     avatarTitle: name,
     avatarSubtitle: skin === 'default' ? '' : skin,
     category: category || '未分类',
@@ -58,8 +53,12 @@ function createOperatorCatalog(appRoot, resourceRoot = path.join(appRoot, '资�
     const mappedCount = entry.actions.filter(action => available(path.join(entry.assetDir, action.file))).length;
     const portrait = image(path.join(resourceRoot, entry.portraitFile));
     const illustration = image(path.join(resourceRoot, entry.largeFile));
+    const signatureId = entry.id.split('_skin_')[0];
+    const signature = signatures[signatureId];
+    const signatureFile = path.join(appRoot, 'src', 'renderer', 'assets', 'signatures', `${signatureId}.png`);
     return {
       ...entry,
+      signature: signature && available(signatureFile) ? { ...signature, src: url(signatureFile) } : null,
       resourceOperatorId: entry.id,
       artworkMissing: illustration === placeholder,
       resourceNotice: mappedCount === actions.length ? '' : mappedCount ? '部分动作资源缺失' : '动作资源缺失',

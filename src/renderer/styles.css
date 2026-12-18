@@ -1,7 +1,6 @@
-:root { font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; color:var(--wb-text);background:var(--wb-bg); }
+:root { color:var(--wb-text);background:var(--wb-bg); }
 * { box-sizing:border-box; }
 body { margin:0; }
-button,input,select,textarea { font:inherit; }
 button { cursor:pointer; }
 button, input, select, textarea { color:var(--wb-text); }
 [hidden] { display:none!important; }

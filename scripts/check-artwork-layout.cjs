@@ -80,16 +80,18 @@ async function checkQuickSwitches(page) {
         const view = el.closest('.view');
         const home = view.id === 'home-view';
         const heading = view.querySelector(home ? '.home-heading' : '.detail-heading').getBoundingClientRect();
-        const lower = view.querySelector(home ? '.home-bottom' : '.action-panel').getBoundingClientRect();
+        const signature = view.querySelector('#home-english.has-signature')?.getBoundingClientRect();
+        const lower = home ? view.querySelector('.home-bottom').getBoundingClientRect() : null;
         const right = home ? view.querySelector('.today-panel').getBoundingClientRect().left : view.getBoundingClientRect().right;
         const composition = el.artworkComposition;
         const [l, t, r, b] = composition[home ? 'home' : 'detail'].focus ?? composition.focus;
         return {
+          rightGap: home ? innerWidth - canvas.right : 0,
           safe: !home || (view.querySelector('#home-show-pet').getBoundingClientRect().bottom < lower.top &&
             view.querySelector('#home-detail').getBoundingClientRect().right <= heading.right + 1 &&
             image.width >= canvas.width * 0.78),
           subject: { x: image.x + l * image.width, y: image.y + t * image.height, right: image.x + r * image.width, bottom: image.y + b * image.height },
-          gap: { x: heading.right + 14, y: view.getBoundingClientRect().top + 4, right: right - (home ? 14 : 26), bottom: lower.top - 14 },
+          gap: { x: Math.max(heading.right, signature?.right ?? 0) + 14, y: view.getBoundingClientRect().top + 4, right: right - (home ? 14 : 26), bottom: home ? lower.top - 14 : canvas.bottom - 26 },
           canvasWidth: canvas.width, canvasHeight: canvas.height, viewWidth: view.clientWidth, imageWidth: image.width,
           fade: getComputedStyle(el, '::after').backgroundImage
         };
@@ -97,6 +99,7 @@ async function checkQuickSwitches(page) {
       const { subject: s, gap: g } = result;
       assert.ok(result.safe, label + ' needs room for the portrait and actions');
       const tolerance = 0.5;
+      assert.ok(Math.abs(result.rightGap) <= tolerance, `${label}: artwork stops ${result.rightGap}px from the window edge`);
       assert.ok(s.x >= g.x - tolerance && s.y >= g.y - tolerance && s.right <= g.right + tolerance && s.bottom <= g.bottom + tolerance,
         `${label}: focal subject encroaches on the UI gutters ${JSON.stringify({s,g})}`);
       assert.ok(result.canvasWidth >= result.viewWidth, `${label}: background must span the page`);
@@ -108,7 +111,7 @@ async function checkQuickSwitches(page) {
       assert.match(result.fade, /linear-gradient/, `${label}: readability fade missing`);
     }
     const quick = process.argv.includes('--quick');
-    const entries = quick ? operators.filter(op => ['wisadel', 'lappland', 'angelina', 'amiya'].includes(op.id)) : operators;
+    const entries = quick ? operators.filter(op => ['wisadel', 'lappland', 'angelina', 'amiya', 'splappland', 'kaltsit_esperanta', 'spangelina', 'amiya_skin_hydz'].includes(op.id)) : operators;
     const sizes = quick ? [[1020, 708]] : [[1020, 708], [1487, 1018], [1200, 800]];
     for (const [width, height] of sizes) {
       await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows().find(w => w.getTitle() === 'Lappy').setContentSize(...size), [width, height]);
@@ -133,7 +136,7 @@ async function checkQuickSwitches(page) {
       }
     }
     // A wider, shorter content area must retain an appropriately large portrait
-    // without forcing the focal subject beneath the action panel.
+    // without pushing the focal subject behind the controls.
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(w => w.getTitle() === 'Lappy').setContentSize(1200, 800));
     for (const id of ['wisadel', 'deepcolor']) {
       const source = operators.find(op => op.id === id).artworkSrc;

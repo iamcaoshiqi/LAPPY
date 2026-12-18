@@ -39,6 +39,9 @@
               <path class="nav-icon-bell-clapper" d="M10 20.5h4"/>
             </svg><span>提醒</span>
           </button>
+          <button class="nav-item" data-view="focus" type="button" title="专注时间">
+            <i class="nav-icon nav-stopwatch" aria-hidden="true"></i><span>专注时间</span>
+          </button>
           <button class="nav-item" data-view="settings" type="button">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <defs><mask id="nav-settings-track-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24" style="mask-type:luminance">
@@ -53,15 +56,46 @@
       </aside>
 
       <section class="content">
-        <div class="theme-control" role="group" aria-label="外观主题">
-          <button data-theme-choice="system">跟随系统</button><button data-theme-choice="light">临光</button><button data-theme-choice="dark">夜半</button>
+        <div class="theme-control" role="radiogroup" aria-label="外观主题">
+          <button type="button" role="radio" data-theme-choice="light" title="临光" aria-label="临光" aria-checked="false" tabindex="-1">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="5"/>
+              <path id="sun-rays" d="M12 1.5V4m0 16v2.5M1.5 12H4m16 0h2.5M4.6 4.6l1.7 1.7m11.4 11.4 1.7 1.7m0-14.8-1.7 1.7M6.3 17.7l-1.7 1.7"/>
+            </svg>
+          </button>
+          <button type="button" role="radio" data-theme-choice="system" title="跟随系统" aria-label="跟随系统" aria-checked="true">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <circle id="system-ring" cx="12" cy="12" r="8.5"/>
+            </svg>
+          </button>
+          <button type="button" role="radio" data-theme-choice="dark" title="夜半" aria-label="夜半" aria-checked="false" tabindex="-1">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M9.9 2.7A9.5 9.5 0 1 0 21.3 14.1C13.6 17.4 6.6 10.4 9.9 2.7Z"/>
+            </svg>
+          </button>
+          <span class="theme-indicator" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <defs>
+                <mask id="theme-shadow" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+                  <rect width="24" height="24" fill="white"/>
+                  <circle class="theme-shadow-disc" cx="12" cy="12" r="9" fill="black"/>
+                </mask>
+              </defs>
+              <use class="theme-rays" href="#sun-rays"/>
+              <circle class="theme-disc" cx="12" cy="12" r="9" fill="currentColor" mask="url(#theme-shadow)"/>
+              <g class="theme-corona">
+                <use href="#system-ring"/>
+                <path class="theme-glint" d="M18 0Q18.6 5.4 24 6Q18.6 6.6 18 12Q17.4 6.6 12 6Q17.4 5.4 18 0Z" fill="currentColor" stroke="none"/>
+              </g>
+            </svg>
+          </span>
         </div>
         <section class="view view-active" id="home-view" data-focus-layout="compact">
           <div class="home-art" aria-hidden="true"></div>
           <div class="home-top">
             <section class="home-heading">
               <h1><span id="home-greeting">晚上好，</span>博士。</h1>
-              <h2 id="home-name">拉普兰德</h2><p class="home-english" id="home-english">Lappland</p>
+              <h2 id="home-name">拉普兰德</h2><p class="home-english" id="home-english"></p>
               <p id="home-skin" hidden></p>
               <p class="home-quote" id="home-quote"></p>
               <div class="home-actions">
@@ -72,8 +106,8 @@
             </section>
             <section class="wb-panel today-panel">
               <div class="today-header">
-                <button id="home-reminder-toggle" aria-expanded="false" aria-controls="home-reminders">今日暂无提醒</button>
-                <button id="home-add-reminder" aria-label="新增提醒" aria-haspopup="dialog">＋</button>
+                <button id="home-reminder-toggle" aria-expanded="false" aria-controls="home-reminders"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5.5 10a6.5 6.5 0 1 1 13 0v4l2 3.5h-17l2-3.5ZM12 2v1.5M10 21q2 1.6 4 0"/></svg><span>今日暂无提醒</span></button>
+                <button id="home-add-reminder" aria-label="新增提醒" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></button>
               </div>
               <div id="home-reminders" role="list" aria-label="今日提醒"></div>
               <p id="home-reminder-status" class="sr-only" role="status" aria-live="polite"></p>
@@ -82,19 +116,27 @@
           </div>
           <button class="wb-link" id="focus-exit" hidden>退出沉浸</button>
           <div class="home-bottom">
-            <section class="home-dock">
-              <div class="home-portraits" id="home-portraits" role="radiogroup" aria-label="快捷干员"></div>
-              <button id="home-browse" disabled aria-label="更换当前快捷位" aria-haspopup="dialog" aria-controls="home-picker" aria-expanded="false">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                  <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
-                  <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
-                </svg>
-              </button>
-            </section>
-            <section class="wb-panel home-focus-card" data-focus-state="ready"><header><h2>专注时间</h2>
-                <button class="wb-link" id="focus-settings">设置时长</button>
+            <div class="home-dock-zone">
+              <section class="home-dock">
+                <div class="home-portraits" id="home-portraits" role="radiogroup" aria-label="快捷干员"></div>
+                <button id="home-browse" disabled aria-label="更换当前快捷位" aria-haspopup="dialog" aria-controls="home-picker" aria-expanded="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+                    <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+                  </svg>
+                </button>
+              </section>
+            </div>
+            <section class="wb-panel home-focus-card" data-focus-state="ready" aria-label="专注时间">
+              <header><h2>专注时间</h2>
                 <button class="wb-link" id="focus-immerse" hidden>沉浸</button>
               </header>
+              <div class="focus-scale">
+                <div class="focus-scale-marks" aria-hidden="true"></div>
+                <div class="focus-scale-hand" aria-hidden="true"></div>
+                <input id="home-duration" type="range" min="15" max="60" step="5" value="25"
+                  aria-label="本次专注时长" aria-orientation="vertical">
+              </div>
               <div class="home-focus">
                 <strong id="focus-clock" role="timer" aria-describedby="focus-status">25:00</strong>
                 <span id="focus-status" class="sr-only" role="status">准备开始</span>
@@ -103,9 +145,20 @@
                 </div>
               </div>
               <div class="home-focus-footer">
-                <div class="focus-actions"><button class="focus-control" id="focus-start" type="button" aria-label="开始专注"><span class="focus-control-icon" aria-hidden="true"></span><span id="focus-start-label">开始</span></button><button class="wb-link focus-end" id="focus-end" type="button" hidden>结束</button></div>
+                <div class="focus-actions">
+                  <button class="focus-control" id="focus-start" type="button" aria-label="开始专注">
+                    <svg class="focus-hold-light" aria-hidden="true" fill="none" stroke-linecap="round">
+                      <rect class="focus-hold-trail" width="100%" height="100%" pathLength="100"/>
+                      <rect class="focus-hold-tip" width="100%" height="100%" pathLength="100"/>
+                    </svg>
+                    <span class="focus-control-icon" aria-hidden="true"></span><span id="focus-start-label">开始</span>
+                  </button>
+                  <button class="wb-link focus-end" id="focus-end" type="button" hidden>结束</button>
+                </div>
                 <button class="wb-link" id="focus-expand" hidden>展开</button>
-                <p class="focus-daily">今日 <span id="focus-total">0</span> / <span id="home-focus-goal">3</span> 小时</p>
+                <button class="focus-daily" id="focus-settings" type="button" title="查看专注详情">
+                  今日 <span id="focus-total">0</span> / <span id="home-focus-goal">3</span> 小时<span class="sr-only">，查看专注详情</span>
+                </button>
               </div>
             </section>
           </div>
@@ -119,12 +172,32 @@
             <p id="avatar-label" aria-hidden="true"></p>
           </section>
           <section id="operator-detail-page" class="operator-detail-page" hidden>
-            <button id="back-to-list" class="wb-link">返回全部干员</button>
-            <div class="detail-scroll"><div class="detail-stage">
-              <header class="detail-heading"><p class="eyebrow">DETAIL / 干员与时装</p><h1 id="detail-name"></h1><p id="detail-skin" hidden></p><p id="detail-english"></p></header>
+            <button id="back-to-list" class="wb-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>返回</button>
+            <div class="detail-scroll">
+              <header class="detail-heading">
+                <h1 id="detail-name" tabindex="-1"></h1>
+                <p id="detail-english" hidden></p>
+                <p id="detail-skin" hidden></p>
+                <p id="detail-quote" hidden></p>
+              </header>
+              <div class="detail-stage">
+                <div class="asset-frame">
+                  <img id="preview-poster" alt="">
+                  <video id="preview-video" muted playsinline hidden></video>
+                </div>
+                <button id="preview-retry" class="wb-button small" hidden>点击重试</button>
+                <p id="preview-status" class="sr-only" role="status"></p>
+              </div>
+              <div id="asset-list" class="view-toggle" role="group" aria-label="动作预览"></div>
+              <p id="detail-resource-notice" class="resource-notice" hidden></p>
+              <button id="select-action" class="wb-button primary">设为桌宠</button>
             </div>
-            <section class="wb-panel action-panel"><header><h2>动作列表</h2></header><div id="asset-list" class="asset-list"></div><p id="preview-status" class="sr-only" role="status"></p></section>
-            </div><footer class="home-footer detail-footer"><div><p id="detail-resource-notice" class="resource-notice" hidden></p><p id="operator-source" class="source"></p></div><button id="select-action" class="wb-button primary">设为桌宠</button></footer>
+            <button id="detail-next" aria-keyshortcuts="ArrowDown" title="查看下一个 (↓)">
+              查看下一个
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3.8v16.4m-6.6-6.6 6.6 6.6 6.6-6.6"/>
+              </svg>
+            </button>
           </section>
         </section>
         <section class="view" id="reminders-view">
@@ -141,7 +214,9 @@
         </section>
         <section class="view" id="settings-view">
           <header class="page-heading"><p class="eyebrow">PREFERENCES / 偏好</p><h1>设置</h1></header>
-          <div class="settings-grid"><section class="wb-panel"><h2>外观</h2><div class="appearance-options" role="group" aria-label="选择外观"><button data-theme-choice="system"><strong>跟随系统</strong></button><button data-theme-choice="light"><strong>临光</strong></button><button data-theme-choice="dark"><strong>夜半</strong></button></div><label class="setting-row"><span><strong>收起侧边栏</strong></span><input id="settings-sidebar" type="checkbox" role="switch"></label></section>
+          <div class="settings-grid"><section class="wb-panel"><h2>外观</h2><div class="appearance-options" role="group" aria-label="选择外观"><button data-theme-choice="system"><strong>跟随系统</strong></button><button data-theme-choice="light"><strong>临光</strong></button><button data-theme-choice="dark"><strong>夜半</strong></button></div><label class="setting-row"><span><strong>收起侧边栏</strong></span><input id="settings-sidebar" type="checkbox" role="switch"></label>
+            <label class="setting-row"><span><strong>自动隐藏快捷干员栏</strong></span><input id="settings-dock-auto-hide" type="checkbox" role="switch"></label>
+          </section>
           <section class="wb-panel"><h2>桌宠与提醒</h2><label class="setting-row"><span><strong>始终保持在最前</strong></span><input id="settings-top" type="checkbox" role="switch"></label><label class="setting-row"><span><strong>隐藏到期提醒</strong></span><input id="hide-expired-toggle" type="checkbox" role="switch"></label></section>
           <button id="about-open" class="wb-panel settings-about" type="button" aria-haspopup="dialog" aria-controls="about-dialog"><img src="./assets/app-icon.png" alt=""><span>关于 Lappy</span></button></div>
         </section>
@@ -164,7 +239,22 @@
         </section>
       </section>
     </main>
-    <dialog id="home-picker" class="home-picker" aria-labelledby="home-picker-title"><header><h2 id="home-picker-title">全部干员</h2><button id="home-picker-close" class="wb-link" type="button">关闭</button></header><input id="home-picker-search" type="search" placeholder="搜索干员或时装" aria-label="搜索干员或时装" aria-controls="home-picker-options"><div id="home-picker-options" class="home-picker-options"></div><p id="home-picker-status" class="sr-only" role="status"></p></dialog>
+    <dialog id="home-picker" class="home-picker" aria-labelledby="home-picker-title">
+      <h2 id="home-picker-title" class="sr-only">全部干员</h2>
+      <div class="home-picker-bar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+        </svg>
+        <input id="home-picker-search" type="search" placeholder="搜索干员或时装" aria-label="搜索干员或时装" aria-controls="home-picker-options" autofocus>
+        <button id="home-picker-close" type="button" aria-label="关闭">
+          <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <circle cx="10" cy="10" r="8"/><path d="m7 7 6 6m0-6-6 6" stroke="var(--wb-surface)" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+      <div id="home-picker-options" class="home-picker-options"></div>
+      <p id="home-picker-status" class="sr-only" role="status"></p>
+    </dialog>
     <dialog id="home-reminder-dialog" aria-labelledby="reminder-form-title"><p role="alert" hidden>保存失败，请重试。</p></dialog>
     <dialog id="delete-reminder-dialog" class="wb-dialog" aria-labelledby="delete-reminder-title" aria-describedby="delete-reminder-description"><form method="dialog"><h2 id="delete-reminder-title">删除这条提醒？</h2><p id="delete-reminder-description"></p><p id="delete-reminder-error" role="alert" hidden></p><div class="dialog-actions"><button value="cancel" autofocus>取消</button><button value="delete">删除</button></div></form></dialog>
     <dialog id="about-dialog" class="wb-dialog" aria-labelledby="about-title">

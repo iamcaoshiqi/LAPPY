@@ -7,6 +7,7 @@
       "id": "lappland",
       "category": "近卫",
       "name": "拉普兰德",
+      "englishName": "Lappland",
       "skin": "default",
       "introduction": "哟，博士。就算我把武器带进这里，你也会原谅我的对吧。"
     },
@@ -14,6 +15,7 @@
       "id": "lappland_skin_ezdy",
       "category": "近卫",
       "name": "拉普兰德",
+      "englishName": "Lappland",
       "skin": "典雅噩兆",
       "introduction": "哟，博士。就算我把武器带进这里，你也会原谅我的对吧。"
     },
@@ -21,6 +23,7 @@
       "id": "splappland",
       "category": "术士",
       "name": "荒芜拉普兰德",
+      "englishName": "Lappland the Decadenza",
       "skin": "default",
       "introduction": "博士啊博士，你愿意拿什么交换曾经的安眠？"
     },
@@ -28,6 +31,7 @@
       "id": "splappland_skin_wxdqb",
       "category": "术士",
       "name": "荒芜拉普兰德",
+      "englishName": "Lappland the Decadenza",
       "skin": "无序的谦卑",
       "introduction": "提前营业？你说了算，Boss。"
     },
@@ -35,6 +39,7 @@
       "id": "zuole",
       "category": "近卫",
       "name": "左乐",
+      "englishName": "Zuo Le",
       "skin": "default",
       "introduction": "好巧。您想必有话对我说……是也不是？"
     },
@@ -42,6 +47,7 @@
       "id": "shu",
       "category": "重装",
       "name": "黍",
+      "englishName": "Shu",
       "skin": "default",
       "introduction": "东升日头西降月，春寒有雨夏寒晴。"
     },
@@ -49,6 +55,7 @@
       "id": "wisadel",
       "category": "狙击",
       "name": "维什戴尔",
+      "englishName": "Wiš'adel",
       "skin": "default",
       "introduction": "又看到你这张脸了呢，博士，真是个好的开始。"
     },
@@ -56,6 +63,7 @@
       "id": "ulpianus",
       "category": "重装",
       "name": "乌尔比安",
+      "englishName": "Ulpianus",
       "skin": "default",
       "introduction": "你会看到你想要的结果。"
     },
@@ -63,6 +71,7 @@
       "id": "ptilopsis",
       "category": "医疗",
       "name": "白面鸮",
+      "englishName": "Ptilopsis",
       "skin": "default",
       "introduction": "全新的一天，检测到博士上线，白面鸮的情绪指数上升。"
     },
@@ -70,6 +79,7 @@
       "id": "deepcolor",
       "category": "辅助",
       "name": "深海色",
+      "englishName": "Deepcolor",
       "skin": "default",
       "introduction": "博士，我的瞳孔里倒映着的你，到底是什么颜色呢。"
     },
@@ -77,6 +87,7 @@
       "id": "amiya",
       "category": "术士",
       "name": "阿米娅",
+      "englishName": "Amiya",
       "skin": "default",
       "introduction": "能再一次和您并肩作战真是太好了，博士！"
     },
@@ -84,6 +95,7 @@
       "id": "skadi",
       "category": "近卫",
       "name": "斯卡蒂",
+      "englishName": "Skadi",
       "skin": "default",
       "introduction": "睡着了？睡吧，博士，得做个干燥的好梦哟。"
     },
@@ -91,6 +103,7 @@
       "id": "spskadi",
       "category": "辅助",
       "name": "浊心斯卡蒂",
+      "englishName": "Skadi the Corrupting Heart",
       "skin": "default",
       "introduction": "那么，就请听听这远海的歌吧……"
     },
@@ -98,6 +111,7 @@
       "id": "angelina",
       "category": "辅助",
       "name": "安洁莉娜",
+      "englishName": "Angelina",
       "skin": "default",
       "introduction": "嗯哼哼~♪唔，唇彩果然还是选珊瑚红色比较好吧？"
     },
@@ -105,6 +119,7 @@
       "id": "spangelina",
       "category": "特种",
       "name": "予愿安洁莉娜",
+      "englishName": "Angelina the Mellow Wish",
       "skin": "default",
       "introduction": "稍等一下，我补个唇彩……好啦，我们出门吧！"
     },
@@ -112,6 +127,7 @@
       "id": "wang",
       "category": "特种",
       "name": "望",
+      "englishName": "Wang",
       "skin": "default",
       "introduction": "今日得空，对弈无妨。"
     },
@@ -119,6 +135,7 @@
       "id": "yu",
       "category": "重装",
       "name": "余",
+      "englishName": "Yu",
       "skin": "default",
       "introduction": "随便坐随便坐，菜单上有的都能点。"
     },
@@ -126,6 +143,7 @@
       "id": "clementia",
       "category": "近卫",
       "name": "克莱门莎",
+      "englishName": "Clementia",
       "skin": "default",
       "introduction": "如果“克莱门莎”这个名字，不是意味着“仁慈”就好了。"
     },
@@ -133,6 +151,7 @@
       "id": "amiya_skin_hydz",
       "category": "医疗",
       "name": "阿米娅",
+      "englishName": "Amiya",
       "skin": "寰宇独奏",
       "introduction": "嘿嘿，博士，悄悄告诉你一件事——我重新开始练小提琴了。"
     },
@@ -140,6 +159,7 @@
       "id": "silverash",
       "category": "近卫",
       "name": "银灰",
+      "englishName": "SilverAsh",
       "skin": "default",
       "introduction": "消磨时间尚有更好的方法。想不想尝试一下？"
     },
@@ -147,6 +167,7 @@
       "id": "spsilverash",
       "category": "先锋",
       "name": "凛御银灰",
+      "englishName": "SilverAsh the Reignfrost",
       "skin": "default",
       "introduction": "别来无恙，我的盟友。"
     },
@@ -154,6 +175,7 @@
       "id": "talulah",
       "category": "近卫",
       "name": "塔露拉",
+      "englishName": "Talulah",
       "skin": "default",
       "introduction": "看着我吧，看我会走向何处。"
     },
@@ -161,6 +183,7 @@
       "id": "kichisei",
       "category": "狙击",
       "name": "吉星",
+      "englishName": "Kichisei",
       "skin": "default",
       "introduction": "哎呀，你来得正好，我现在正准备溜出去喝点东西……你去吗？"
     },
@@ -168,6 +191,7 @@
       "id": "kichisei_skin_hmqj",
       "category": "狙击",
       "name": "吉星",
+      "englishName": "Kichisei",
       "skin": "幻梦奇境",
       "introduction": "哎呀，你来得正好，我现在正准备溜出去喝点东西……你去吗？"
     },
@@ -175,6 +199,7 @@
       "id": "kaltsit_esperanta",
       "category": "医疗",
       "name": "凯尔希·思衡托",
+      "englishName": "Kal'tsit·Esperanta",
       "skin": "default",
       "introduction": "也许我们能够看到那个属于所有人的未来。"
     },
@@ -182,6 +207,7 @@
       "id": "mokoto_yuki",
       "category": "特种",
       "name": "结城理",
+      "englishName": "Makoto Yuki",
       "skin": "default",
       "introduction": "老师好……不，博士，你好。"
     },
@@ -189,11 +215,13 @@
       "id": "aphrissa",
       "category": "术士",
       "name": "谬因",
+      "englishName": "Aphrissa",
       "skin": "default",
       "introduction": "你会是那个特殊的样本吗？"
     }
   ],
   "introductionFetchedAt": "2026-11-29",
   "categoryFetchedAt": "2026-12-03",
-  "additionalEntriesFetchedAt": "2026-12-12"
+  "additionalEntriesFetchedAt": "2026-12-12",
+  "englishNameFetchedAt": "2026-12-13"
 }

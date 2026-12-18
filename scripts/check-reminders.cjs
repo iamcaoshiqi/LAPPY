@@ -1,3 +1,4 @@
+const selectTheme = require('./select-theme.cjs');
 const { _electron } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -44,7 +45,7 @@ fs.writeFileSync(path.join(profile, 'boot.cjs'), `const {app}=require('electron'
       await app.evaluate(({BrowserWindow}, size) => BrowserWindow.getAllWindows().find(window => window.getTitle() === 'Lappy').setContentSize(...size), [width,height]);
       assert.deepEqual(await page.evaluate(() => [innerWidth,innerHeight]), [width,height]);
       for (const theme of ['light','dark']) {
-        await page.locator(`.theme-control [data-theme-choice="${theme}"]`).click();
+        await selectTheme(page, theme);
         await page.waitForFunction(theme => document.documentElement.dataset.appearance === theme, theme);
         const badges = await page.evaluate(() => Object.fromEntries(['once','daily','completed'].map(type => {
           const style = getComputedStyle(document.querySelector(`.reminder-badge--${type}`));

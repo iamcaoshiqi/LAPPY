@@ -1,3 +1,4 @@
+const selectTheme = require('./select-theme.cjs');
 const { _electron } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -14,7 +15,7 @@ await page.waitForSelector('.home-portrait');
 const out = path.join(root,'output/playwright/window-border');fs.mkdirSync(out,{recursive:true});
 await page.emulateMedia({reducedMotion:'reduce'});
 for (const theme of ['dark','light']) {
- await page.locator(`.theme-control [data-theme-choice="${theme}"]`).click();
+ await selectTheme(page, theme);
  for (const [width,height] of [[1020,708],[1200,760],[1487,1058]]) {
   await app.evaluate(({BrowserWindow}, size)=>BrowserWindow.getAllWindows()[0].setContentSize(...size),[width,height]);
   for (const zoom of [1,0.9]) {

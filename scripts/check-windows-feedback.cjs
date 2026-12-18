@@ -80,10 +80,15 @@ async function checkAvatarColumns(page) {
     await page.locator('#home-picker-search').fill('ulpianus');
     assert.equal(await page.locator('.home-picker-choice').count(), 1);
     assert.ok(Math.abs(await center() - allResults) < 0.5, 'filtering away the scrollbar must preserve column centers');
-  } finally { await page.locator('#home-picker-close').click(); }
+  } finally { await page.keyboard.press('Escape'); }
 }
 
 async function checkFocusSpacing(app, page) {
+  // The horizontal playhead appears only when the timer is explicitly expanded.
+  await page.locator('#focus-start').click();
+  await page.locator('#focus-start').click();
+  await page.locator('#focus-expand').click();
+  await page.waitForFunction(()=>!document.querySelector('#focus-clock').getAnimations().length);
   const gaps = [];
   for (const [width, height] of [[1004,543], [784,556], [1020,708], [1470,990]]) {
     await app.evaluate(({BrowserWindow}, {width,height,zoom}) => {
@@ -99,8 +104,9 @@ async function checkFocusSpacing(app, page) {
       return top - document.querySelector('#focus-clock').getBoundingClientRect().bottom;
     }));
   }
+  await page.evaluate(() => { focusTimer.end(); changeFocusLayout('end'); renderFocus(); });
   console.log('Clock to pointer tip (CSS px)', gaps);
-  assert.ok(gaps.every(gap => gap >= 6), 'leave clear space above the triangle even in compact mode');
+  assert.ok(gaps.every(gap => gap >= 6), 'leave clear space above the triangle in expanded mode');
   assert.ok(Math.max(...gaps) - Math.min(...gaps) <= 1, 'resizing must preserve the clock-to-ruler gap');
 }
 

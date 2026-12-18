@@ -1,3 +1,4 @@
+const selectTheme = require('./select-theme.cjs');
 const {_electron} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -91,7 +92,7 @@ fs.writeFileSync(path.join(profile, 'boot.cjs'), `const {app}=require('electron'
   for (const [width,height] of [[1487,1018],[1020,708]]) {
    await app.evaluate(({BrowserWindow},size)=>BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Lappy').setContentSize(...size),[width,height]);
    for (const theme of ['dark','light']) {
-    await page.locator(`.theme-control [data-theme-choice="${theme}"]`).click();
+    await selectTheme(page, theme);
     for (const kind of ['time','date','repeat']) {
      await page.locator(`#reminder-${kind}-trigger`).click();
      const menu = page.locator(`#reminder-${kind}-menu`);

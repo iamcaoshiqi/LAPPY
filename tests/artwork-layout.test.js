@@ -28,14 +28,16 @@ test('Talulah leaves the dragon visible above reminders and keeps the face clear
   assert.ok(dragonY > 60 && dragonY < 109);
 });
 
-test('Kaltsit keeps her full figure above the home cards and the mechanical head in view', () => {
+test('Kaltsit fills the home scene with her boots left of the timer and above the Dock', () => {
   const { focus, home } = require('../src/data/artwork-layout.json').kaltsit_esperanta;
-  const gap = { x: 374, y: 68, width: 478, height: 495 };
-  const frame = composeArtwork(1242, 864, gap, focus, home);
-  assert.ok(home.fullScene && frame.size >= 1200);
+  // 1332 × 864, collapsed sidebar. Coordinates relative to the artwork canvas.
+  const gap = { x: 427, y: 68, width: 459, height: 553 };
+  const frame = composeArtwork(1254, 864, gap, focus, home);
+  assert.ok(home.fullScene && frame.size >= 1600);
   const faceX = frame.left + 0.508 * frame.size;
   assert.ok(faceX > gap.x && faceX < gap.x + gap.width);
-  assert.ok(frame.top + 0.745 * frame.size < 577);
+  assert.ok(frame.left + 0.48 * frame.size < 648, 'boots clear the timer');
+  assert.ok(frame.top + 0.745 * frame.size < 763, 'feet clear the Dock');
   const mechanicalHeadY = frame.top + 0.32 * frame.size;
   assert.ok(mechanicalHeadY > 0 && mechanicalHeadY < 109);
 });

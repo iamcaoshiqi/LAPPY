@@ -89,12 +89,12 @@ fs.writeFileSync(bootstrap, `const {app}=require('electron');require('node:os').
       assert.ok((await page.locator('#preview-video').getAttribute('src')).toLowerCase().includes(`/${id}/`));
       await page.waitForFunction(src => document.querySelector('#operator-banner img')?.currentSrc === src, op.artworkSrc);
       for (const action of op.actions) {
-        assert.equal(await page.locator(`.asset-row[data-action-id="${action.id}"] img`).getAttribute('src'), action.previewSrc);
         await page.locator(`.asset-row[data-action-id="${action.id}"]`).click();
         await page.waitForFunction(src => {
           const video = document.querySelector('#preview-video');
           return video.readyState >= 2 && video.currentSrc === src && video.currentTime > 0;
         }, action.src);
+        assert.equal(await page.locator('#preview-poster').getAttribute('src'), action.previewSrc);
         const existingPet = app.windows().find(win => win.url().includes('/pet/pet.html'));
         const petReady = existingPet ? Promise.resolve(existingPet) : app.waitForEvent('window');
         await page.locator('#select-action').click();

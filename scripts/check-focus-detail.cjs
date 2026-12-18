@@ -1,3 +1,4 @@
+const selectTheme = require('./select-theme.cjs');
 const { _electron } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -92,7 +93,8 @@ fs.writeFileSync(path.join(profile, 'boot.cjs'), `const {app}=require('electron'
     assert.ok(await preset(15).isDisabled());
     assert.ok(await page.locator('#focus-goal').isEnabled());
     await page.locator('#focus-back').click();
-    await page.waitForFunction(()=>homeFocusTimeline.frame>0&&pageFocusTimeline.frame===0);
+    await page.waitForFunction(()=>homeFocusTimeline.frame===0&&pageFocusTimeline.frame===0);
+    assert.equal(await page.locator('#home-view').getAttribute('data-focus-layout'),'compact');
     assert.equal((await state()).deadline,deadline,'navigation shares the same deadline');
     await page.reload();
     await page.waitForSelector('.home-portrait',{state:'attached'});
@@ -151,6 +153,7 @@ fs.writeFileSync(path.join(profile, 'boot.cjs'), `const {app}=require('electron'
     assert.equal((await state()).deadline,nextSession.deadline);
     assert.equal((await state()).total,nextSession.total);
     await page.locator('#focus-back').click();
+    await page.locator('#focus-expand').click();
     await page.locator('#focus-end').click();
     await escapeEndDialog();
     assert.equal((await state()).status,'running','the home end dialog also cancels without reusing an earlier result');
@@ -195,7 +198,7 @@ fs.writeFileSync(path.join(profile, 'boot.cjs'), `const {app}=require('electron'
     for (const [width,height] of [[1020,708],[1280,820]]) {
       await app.evaluate(({BrowserWindow},size)=>BrowserWindow.getAllWindows()[0].setContentSize(...size),[width,height]);
       for (const theme of ['light','dark']) {
-        await page.locator(`.theme-control [data-theme-choice=${theme}]`).click();
+        await selectTheme(page, theme);
         await page.evaluate(()=>document.fonts.ready);
         const layout=await page.evaluate(()=>{
           const rect=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};};

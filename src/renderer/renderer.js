@@ -10,12 +10,7 @@ const operatorDetailPage = $('#operator-detail-page');
 const operatorSearch = $('#operator-search');
 const operatorGrid = $('#operator-grid');
 const assetList = $('#asset-list');
-// Move a single decoder between action cards; the other cards keep their posters.
-const previewVideo = document.createElement('video');
-previewVideo.id = 'preview-video';
-previewVideo.muted = true;
-previewVideo.playsInline = true;
-previewVideo.hidden = true;
+const previewVideo = $('#preview-video');
 let previewRequest = 0;
 const operatorBanner = $('#operator-banner');
 const hideExpiredToggle = $('#hide-expired-toggle');
@@ -23,6 +18,7 @@ let operators = [];
 let uiAssets = {};
 let selectedOperatorId;
 let appliedOperatorId = null;
+let appliedActionId = null;
 let selectedActionId = 'relax';
 let selectedCategory = '全部';
 let listMode = 'large';
@@ -41,6 +37,37 @@ function formatDateValue(date) { return ReminderModel.dayKey(date); }
 function getSelectedOperator() { return operators.find(item=>item.id === selectedOperatorId) || operators[0]; }
 function getSelectedAction() { return getSelectedOperator()?.actions.find(item=>item.id===selectedActionId) || getSelectedOperator()?.actions[0]; }
 function getAvatarTitle(operator) { return operator.avatarTitle || operator.name; }
+function renderEnglishName(element, { subtitle, signature }) {
+  // Keep the catalog text available to assistive technology and as a fallback.
+  element.textContent = subtitle;
+  element.hidden = !subtitle;
+  if (!subtitle || !signature) {
+    element.classList.remove('has-signature');
+    delete element.dataset.signature;
+    return;
+  }
+  if (element.dataset.signature === signature.src) return;
+  element.dataset.signature = signature.src;
+  element.style.setProperty('--signature-image', `url("${signature.src}")`);
+  element.style.setProperty('--signature-width', `${signature.width}px`);
+  element.style.setProperty('--signature-ratio', `${signature.width} / ${signature.height}`);
+  element.style.setProperty('--signature-color', signature.color);
+  element.style.setProperty('--signature-light-color', signature.lightColor || '');
+  element.style.setProperty('--signature-offset-x', `${signature.offsetX ?? 0}px`);
+  element.classList.add('has-signature');
+
+  const image = new Image();
+  image.onerror = () => {
+    if (element.dataset.signature === signature.src) element.classList.remove('has-signature');
+  };
+  image.src = signature.src;
+}
+function normalizeOperatorSearch(text) {
+  return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+}
+function matchesOperatorSearch(op, keyword) {
+  return !keyword || normalizeOperatorSearch(`${op.name} ${op.id} ${op.subtitle} ${op.avatarSubtitle}`).includes(keyword);
+}
 function getReminderMeta(item, now = new Date()) {
   const target = ReminderModel.targetDate(item, now);
   return {expired: !item.daily && Boolean(target && target < now),label:item.daily?'每天':item.date===formatDateValue(now)?'今天':item.date};
@@ -91,20 +118,26 @@ function setActiveView(viewName) {
   if (document.body.dataset.view !== viewName) resetHomeReminderSession();
   resetAlbumTilt();
   honeycomb?.suspend();
+  if (viewName !== 'operator') document.body.classList.remove('detail-visible');
   previewRequest++;
   previewVideo.pause();
   document.body.dataset.view = viewName;
   Object.entries(views).forEach(([name,view])=>view.classList.toggle('view-active',name===viewName));
   if (viewName === 'home') renderWorkbench();
   if (viewName === 'reminders') renderReminders();
+  if (viewName === 'focus') {
+    renderFocusPage();
+    $('#focus-page-title').focus({preventScroll:true});
+  }
   navItems.forEach(item => {
-    const active = item.dataset.view === (viewName === 'focus' ? 'home' : viewName);
+    const active = item.dataset.view === viewName;
     item.classList.toggle('active', active);
     if (active) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
   });
 }
 let catalogReturn = null;
+let detailFromHome = false;
 let honeycomb;
 function showOperatorList() {
   setActiveView('operator');
@@ -119,17 +152,16 @@ function showOperatorList() {
     renderOperatorGrid();
   }
 }
-function showOperatorDetail(id, actionId='relax') {
+function showOperatorDetail(id, actionId) {
+  detailFromHome = document.body.dataset.view === 'home';
   const fromList = document.body.dataset.view === 'operator' && !operatorListPage.hidden;
   const card = fromList && [...operatorGrid.querySelectorAll('.operator-card')].find(el=>el.dataset.operatorId===id);
   catalogReturn = card ? {card,scroll:views.operator.scrollTop} : null;
-  selectedOperatorId=id; selectedActionId=actionId;
   setActiveView('operator');
   document.body.classList.add('detail-visible');
   operatorBanner.hidden = false;
   operatorListPage.hidden=true; operatorDetailPage.hidden=false;
-  renderDetail();
-  document.querySelector('.detail-scroll').scrollTop=0;
+  renderDetail(id, actionId);
   $('#back-to-list').focus({preventScroll:true});
 }
 function renderCategoryTabs() {
@@ -149,6 +181,7 @@ function updateCurrentPetBadges() {
 }
 window.desktopPet.onPetSelection(selection => {
   appliedOperatorId = selection.petActive ? selection.operatorId : null;
+  appliedActionId = selection.actionId;
   updateCurrentPetBadges();
   syncHomePetState(homeOperatorId, appliedOperatorId);
 });
@@ -181,6 +214,11 @@ function bindAlbumTilt(grid) {
   return reset;
 }
 const resetAlbumTilt = bindAlbumTilt(operatorGrid);
+function filteredOperators() {
+  const keyword = normalizeOperatorSearch(operatorSearch.value.trim());
+  return operators.filter(op =>
+    (selectedCategory === '全部' || op.category === selectedCategory) && matchesOperatorSearch(op, keyword));
+}
 function renderOperatorGrid() {
   resetAlbumTilt();
   honeycomb?.destroy();
@@ -188,8 +226,7 @@ function renderOperatorGrid() {
   $('#avatar-label').textContent = '';
   views.operator.scrollTop = 0;
   operatorGrid.scrollTo(0,0);
-  const keyword=operatorSearch.value.trim().toLowerCase();
-  const filtered=operators.filter(op=>(selectedCategory==='全部'||op.category===selectedCategory)&&(!keyword||`${op.name} ${op.id} ${op.subtitle} ${op.avatarSubtitle}`.toLowerCase().includes(keyword)));
+  const filtered = filteredOperators();
   operatorGrid.className=`operator-grid ${listMode}-mode`;
   operatorGrid.replaceChildren();
   if (!filtered.length) {
@@ -243,83 +280,179 @@ function renderOperatorGrid() {
   updateCurrentPetBadges();
   if (listMode === 'avatar') honeycomb = bindHoneycomb(operatorGrid,$('#avatar-label'));
 }
+const previewStage = $('.detail-stage');
+const previewFrame = $('.asset-frame');
+const previewPoster = $('#preview-poster');
+const previewRetry = $('#preview-retry');
+const previewScale = .65;
+const previewZoom = { interact: 1.12, sleep: 1.15 };
+
+// Position the full transparent video canvas relative to a cropped poster.
+function positionActionVideo(video, layout) {
+  video.style.width = `${layout ? layout.videoWidth / layout.width * 100 : 100}%`;
+  video.style.height = `${layout ? layout.videoHeight / layout.height * 100 : 100}%`;
+  video.style.left = `${layout ? -layout.left / layout.width * 100 : 0}%`;
+  video.style.top = `${layout ? -layout.top / layout.height * 100 : 0}%`;
+}
+
+function sizePreview() {
+  if (!previewStage.clientHeight) return;
+  const action = getSelectedAction();
+  if (!action) return;
+  const { width, height } = action.previewLayout || {width:1000, height:1000};
+  // Measure the visible sprite, not its transparent video canvas. Keep breathing
+  // room for the one-shot animation and the wider sleeping pose.
+  const scale = Math.min(
+    previewStage.clientHeight * .82 / Math.max(height, 390),
+    previewStage.clientWidth * .84 / width,
+    .68
+  ) * previewScale * (previewZoom[action.id] || 1);
+  previewFrame.style.width = width * scale + 'px';
+  previewFrame.style.height = height * scale + 'px';
+  previewStage.style.setProperty('--floor', (height * scale / 2 - 10) + 'px');
+}
+new ResizeObserver(sizePreview).observe(previewStage);
+
+function actionTitle(action) {
+  return action.id === 'relax' ? '休闲' : action.name;
+}
+
+function syncDetailPetState() {
+  if (!document.body.classList.contains('detail-visible')) return;
+  const action = getSelectedAction();
+  if (!action) return;
+  const button = $('#select-action');
+  const current = appliedOperatorId === selectedOperatorId;
+  const sameAction = current && appliedActionId === action.id && action.playback === 'Loop';
+  button.disabled = !!applyingPetId || sameAction;
+  if (applyingPetId === selectedOperatorId) button.textContent = '正在设置…';
+  else if (sameAction) button.textContent = '✓ 当前桌宠';
+  else if (current) button.textContent = action.id === 'interact' ? '播放互动' : '切换到' + actionTitle(action);
+  else button.textContent = '设为桌宠';
+}
+
 function updatePreview() {
-  const action=getSelectedAction();if (!action) return;
+  const action = getSelectedAction();
+  if (!action) return;
   selectedActionId = action.id;
   const request = ++previewRequest;
   previewVideo.pause();
   previewVideo.hidden = true;
-  document.querySelectorAll('.asset-row').forEach(row => {
+  previewRetry.hidden = true;
+  previewPoster.src = action.previewSrc;
+  previewPoster.hidden = false;
+  for (const row of assetList.children) {
     const active = row.dataset.actionId === action.id;
     row.classList.toggle('active', active);
     row.setAttribute('aria-pressed', String(active));
-    row.querySelector('img').hidden = false;
-    row.querySelector('small').textContent = row.dataset.label;
-  });
-  const row = assetList.querySelector(`[data-action-id="${action.id}"]`);
-  const label = row.querySelector('small');
-  row.querySelector('.asset-frame').append(previewVideo);
-  const layout = action.previewLayout;
-  previewVideo.style.width = `${layout ? layout.videoWidth / layout.width * 100 : 100}%`;
-  previewVideo.style.height = `${layout ? layout.videoHeight / layout.height * 100 : 100}%`;
-  previewVideo.style.left = `${layout ? -layout.left / layout.width * 100 : 0}%`;
-  previewVideo.style.top = `${layout ? -layout.top / layout.height * 100 : 0}%`;
-  label.textContent = '加载中…';
-  $('#preview-status').textContent = `正在加载${action.name}动作`;
+    row.tabIndex = active ? 0 : -1;
+  }
+  syncDetailPetState();
+  sizePreview();
+  positionActionVideo(previewVideo, action.previewLayout);
+  const status = $('#preview-status');
+  const title = actionTitle(action);
+  status.textContent = `正在加载${title}动作`;
   const failed = () => {
     if (request !== previewRequest) return;
     previewVideo.hidden = true;
-    row.querySelector('img').hidden = false;
-    label.textContent = '点击重试';
-    $('#preview-status').textContent = `${action.name}加载失败，请再次选择该动作重试。`;
+    previewPoster.hidden = false;
+    previewRetry.hidden = false;
+    status.textContent = `${title}加载失败，请重试。`;
   };
   previewVideo.onplaying = () => {
     if (request !== previewRequest) return;
     previewVideo.hidden = false;
-    row.querySelector('img').hidden = true;
-    label.textContent = action.label;
-    $('#preview-status').textContent = `正在播放${action.name}`;
+    previewPoster.hidden = true;
+    status.textContent = `正在播放${title}`;
   };
   previewVideo.onended = () => {
-    if (request === previewRequest) $('#preview-status').textContent = `${action.name}播放完毕，可再次选择播放。`;
+    if (request === previewRequest) status.textContent = `${title}播放完毕，可再次选择播放。`;
   };
   previewVideo.onerror = failed;
   previewVideo.src = action.src;
   previewVideo.loop = action.playback === 'Loop';
   previewVideo.play().catch(error => { if (error.name !== 'AbortError') failed(); });
 }
-function renderDetail() {
-  const op=getSelectedOperator();if(!op) return;
-  $('#detail-name').textContent=getAvatarTitle(op);$('#detail-english').textContent=op.subtitle;
-  $('#detail-english').hidden=!op.subtitle;
-  $('#detail-skin').textContent=op.avatarSubtitle;
-  $('#detail-skin').hidden=!op.avatarSubtitle;
-  $('#operator-source').textContent=op.source;
-  $('#detail-resource-notice').textContent=op.resourceNotice;
-  $('#detail-resource-notice').hidden=!op.resourceNotice;
+
+function renderDetail(id, actionId) {
+  selectedOperatorId = id;
+  selectedActionId = actionId || (appliedOperatorId === id && appliedActionId) || 'relax';
+  const op = getSelectedOperator();
+  if (!op) return;
+  $('#detail-name').textContent = getAvatarTitle(op);
+  renderEnglishName($('#detail-english'), op);
+  for (const [selector, value] of [
+    ['#detail-skin', op.avatarSubtitle],
+    ['#detail-quote', op.introduction], ['#detail-resource-notice', op.resourceNotice]
+  ]) {
+    $(selector).textContent = value || '';
+    $(selector).hidden = !value;
+  }
+  if (operatorBanner.dataset.artwork !== op.id) operatorBanner.replaceChildren();
   ArtworkLayout.renderArtwork(operatorBanner, op);
+  $('#detail-next').hidden = operators.length < 2;
   assetList.replaceChildren();
-  for(const action of [...op.actions].sort((a,b)=>['relax','interact','sit','sleep'].indexOf(a.id)-['relax','interact','sit','sleep'].indexOf(b.id))) {
-    const row=document.createElement('button');row.className='asset-row';row.dataset.actionId=action.id;
-    row.dataset.label=action.label;
-    const slot=document.createElement('span');slot.className='asset-media';
-    const frame=document.createElement('span');frame.className='asset-frame';
-    if(action.previewLayout) frame.style.setProperty('--preview-ratio', action.previewLayout.width / action.previewLayout.height);
-    const media=document.createElement('img');media.src=action.previewSrc;media.alt='';
-    frame.append(media);slot.append(frame);
-    const copy=document.createElement('span');copy.className='asset-copy';const name=document.createElement('strong');name.textContent=action.id==='relax'?'休闲':action.name;
-    const label=document.createElement('small');label.textContent=action.label;copy.append(name,label);row.append(slot,copy);
-    row.onclick=()=>{selectedActionId=action.id;updatePreview();};assetList.append(row);
+  for (const id of ['relax','interact','sit','sleep']) {
+    const action = op.actions.find(item => item.id === id);
+    if (!action) continue;
+    const row = document.createElement('button');
+    row.className = 'asset-row';
+    row.dataset.actionId = id;
+    row.textContent = actionTitle(action);
+    row.onclick = () => { selectedActionId = id; updatePreview(); };
+    assetList.append(row);
   }
   updatePreview();
+  $('.detail-scroll').scrollTop = 0;
 }
-$('#back-to-list').onclick=showOperatorList;
+
+assetList.onkeydown = event => {
+  if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+  event.preventDefault();
+  const buttons = [...assetList.children];
+  const offset = event.key === 'ArrowLeft' ? -1 : 1;
+  const index = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+    : (buttons.indexOf(event.target) + offset + buttons.length) % buttons.length;
+  buttons[index].focus();
+  buttons[index].click();
+};
+previewRetry.onclick = () => {
+  assetList.querySelector('.active').focus();
+  updatePreview();
+};
+
+function showNextOperator() {
+  const list = catalogReturn ? filteredOperators() : operators;
+  const sequence = list.length > 1 ? list : operators;
+  const index = sequence.findIndex(op => op.id === selectedOperatorId);
+  renderDetail(sequence[(index + 1) % sequence.length].id);
+}
+$('#detail-next').onclick = showNextOperator;
+document.addEventListener('keydown', event => {
+  if (event.key !== 'ArrowDown' || event.defaultPrevented || event.isComposing ||
+      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (!document.body.classList.contains('detail-visible') || $('#detail-next').hidden ||
+      $('dialog[open]') || event.target.closest('input, textarea, select, [contenteditable]')) return;
+  event.preventDefault();
+  if (event.repeat) return;
+  showNextOperator();
+  $('#detail-name').focus({preventScroll:true});
+});
+$('#back-to-list').onclick = () => {
+  if (detailFromHome) {
+    setActiveView('home');
+    $('#home-detail').focus({preventScroll:true});
+  } else {
+    showOperatorList();
+  }
+};
 operatorSearch.addEventListener('input',renderOperatorGrid);
 for (const mode of ['large','avatar']) {
   $(`#${mode}-list-mode`).onclick=()=>{
     if (mode === listMode) return;
     listMode=mode;
-    for (const button of document.querySelectorAll('.view-toggle button')) {
+    for (const button of operatorListPage.querySelectorAll('.view-toggle button')) {
       const active = button.id === `${mode}-list-mode`;
       button.classList.toggle('active',active);
       button.setAttribute('aria-pressed',String(active));
@@ -554,6 +687,7 @@ Promise.all([window.desktopPet.getOperators(), window.desktopPet.getReminders(re
   reminders = savedReminders;
   persistedReminders = savedReminders;
   localStorage.setItem(storageKeys.reminders, JSON.stringify(reminders));
+  appliedActionId = data.selectedActionId;
   appliedOperatorId = data.petActive ? data.selectedOperatorId : null;
   operators=data.operators;uiAssets=data.assets||{};selectedOperatorId=data.selectedOperatorId;selectedActionId=data.selectedActionId||'relax';
   document.querySelectorAll('[data-about-icon]').forEach(icon => { icon.src = uiAssets[icon.dataset.aboutIcon]; });

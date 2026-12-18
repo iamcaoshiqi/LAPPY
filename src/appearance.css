@@ -1,4 +1,5 @@
 :root {
+  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --wb-bg: #f7f1e8; --wb-text: #343435; --wb-muted: #6d665d;
   --wb-surface: #fcf9f5; --wb-glass: rgba(255,255,255,.72);
   --wb-border: rgba(177,155,130,.22); --wb-accent: #ad7b29;
@@ -16,5 +17,8 @@
 }
 :root { --wb-field:rgba(244,238,229,.65);--wb-success:#39755b;--wb-error:#ac4746; }
 :root[data-appearance="dark"] { --wb-field:rgba(48,48,48,.75);--wb-success:#83d4b0;--wb-error:#f4a3a7; }
+
+button,input,select,textarea { font:inherit; }
+button { font-weight:500; }
 
 :root { --ease-out: cubic-bezier(.23,1,.32,1); }

@@ -22,26 +22,72 @@ const focusDurationPicker = new FocusDurationPicker(
   }
 );
 
+const themeControl = document.querySelector('.theme-control');
+const themeItems = [...themeControl.querySelectorAll('[data-theme-choice]')];
+let pendingAppearanceSave;
+themeControl.addEventListener('keydown', event => {
+  const index = themeItems.indexOf(event.target);
+  if (index < 0 || event.altKey || event.ctrlKey || event.metaKey) return;
+  let next;
+  switch (event.key) {
+    case 'ArrowRight': case 'ArrowDown': next = (index + 1) % themeItems.length; break;
+    case 'ArrowLeft': case 'ArrowUp': next = (index + themeItems.length - 1) % themeItems.length; break;
+    case 'Home': next = 0; break;
+    case 'End': next = themeItems.length - 1; break;
+    default: return;
+  }
+  event.preventDefault();
+  themeItems[next].focus({preventScroll:true});
+  themeItems[next].click();
+});
+
+function resolvedAppearance(choice) {
+  return choice === 'system' ? (appearanceQuery.matches ? 'dark' : 'light') : choice;
+}
+
 function applyAppearance() {
-  const dark = appearance === 'dark' || (appearance === 'system' && appearanceQuery.matches);
-  document.documentElement.dataset.appearance = dark ? 'dark' : 'light';
-  document.querySelectorAll('[data-theme-choice]').forEach(button => {
+  document.documentElement.dataset.appearance = resolvedAppearance(appearance);
+  for (const item of themeItems) {
+    const selected = item.dataset.themeChoice === appearance;
+    item.setAttribute('aria-checked', String(selected));
+    item.tabIndex = selected ? 0 : -1;
+  }
+  document.querySelectorAll('.appearance-options [data-theme-choice]').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.themeChoice === appearance));
   });
 }
-document.querySelectorAll('[data-theme-choice]').forEach(button => button.addEventListener('click', () => {
-  appearance = button.dataset.themeChoice;
+async function chooseAppearance(next) {
+  themeControl.classList.toggle('crossing-eclipse', appearance !== 'system' && next !== 'system');
+  appearance = next;
   localStorage.setItem(appearanceKey, appearance);
   applyAppearance();
-  window.desktopPet.setPreferences({appearance}).catch(() => workbenchFeedback('外观偏好保存失败，请重试。'));
+  const save = window.desktopPet.setPreferences({appearance});
+  pendingAppearanceSave = save;
+  try { await save; }
+  catch { if (pendingAppearanceSave === save) workbenchFeedback('外观偏好保存失败，请重试。'); }
+  finally { if (pendingAppearanceSave === save) pendingAppearanceSave = null; }
+}
+document.querySelectorAll('[data-theme-choice]').forEach(button => button.addEventListener('click', event => {
+  const next = button.dataset.themeChoice;
+  if (next === appearance) return;
+  const palette = resolvedAppearance(next);
+  const reveal = event.detail && themeControl.contains(button) && document.startViewTransition &&
+    matchMedia('(prefers-reduced-motion: no-preference)').matches && palette !== resolvedAppearance(appearance);
+  if (reveal) {
+    document.startViewTransition({types:['daylight', 'to-' + palette], update:() => { chooseAppearance(next); }});
+  } else {
+    chooseAppearance(next);
+  }
 }));
 appearanceQuery.addEventListener('change', applyAppearance);
 applyAppearance();
 function syncPreferences(preferences) {
+  document.querySelector('#settings-top').checked = preferences.petAlwaysOnTop;
+  // Older broadcasts can arrive while the next selection is already animating.
+  if (pendingAppearanceSave && preferences.appearance !== appearance) return;
   appearance = preferences.appearance;
   localStorage.setItem(appearanceKey, appearance);
   applyAppearance();
-  document.querySelector('#settings-top').checked = preferences.petAlwaysOnTop;
 }
 window.desktopPet.onPreferences(syncPreferences);
 window.desktopPet.getPreferences().then(async preferences => {
@@ -90,6 +136,7 @@ function homeOperator() {
 }
 let collapsedReminderDay;
 const reminderHeading = document.querySelector('#home-reminder-toggle');
+const reminderLabel = reminderHeading.querySelector('span');
 reminderHeading.addEventListener('click', () => {
   if (reminderHeading.dataset.empty) {
     setActiveView('reminders');
@@ -171,7 +218,7 @@ function renderWorkbenchReminders() {
   const list = expanded ? visible.filter(item => rows.includes(item)) : [];
   const label = canExpand ? expanded ? '今日提醒' : `今日提醒 · 还剩 ${summary.pendingCount} 项`
     : summary.allCompleted ? '今日提醒已全部完成' : summary.pendingCount ? '其余到期提醒已隐藏' : '今日暂无提醒';
-  if (reminderHeading.textContent !== label) reminderHeading.textContent = label;
+  if (reminderLabel.textContent !== label) reminderLabel.textContent = label;
   if (canExpand) delete reminderHeading.dataset.empty;
   else reminderHeading.dataset.empty = 'true';
   reminderHeading.setAttribute('aria-expanded', String(expanded));
@@ -259,7 +306,21 @@ function syncHomePetState(previewId, appliedId) {
   apply.disabled = !previewId || applied || !!applyingPetId;
   apply.classList.toggle('applied', !!applied);
   apply.textContent = applied ? '✓ 当前桌宠' : applyingPetId === previewId ? '正在设置…' : '设为桌宠';
-  document.querySelector('#select-action').disabled = !!applyingPetId;
+  syncDetailPetState();
+}
+
+function renderHomeScene(operator) {
+  ArtworkLayout.renderArtwork(document.querySelector('.home-art'), operator);
+  const notice = document.querySelector('#home-resource-notice');
+  notice.textContent = operator.resourceNotice;
+  notice.hidden = !operator.resourceNotice;
+  document.querySelector('#home-name').textContent = getAvatarTitle(operator);
+  const skin = document.querySelector('#home-skin');
+  skin.textContent = operator.avatarSubtitle || '';
+  skin.hidden = !skin.textContent;
+  document.querySelector('#home-name').classList.toggle('long', getAvatarTitle(operator).length > 5);
+  renderEnglishName(document.querySelector('#home-english'), operator);
+  document.querySelector('#home-quote').textContent = operator.introduction || '';
 }
 
 function renderWorkbench() {
@@ -273,21 +334,15 @@ function renderWorkbench() {
   if (!operator) return;
   homeOperatorId = operator.id;
   localStorage.setItem(homeOperatorKey, homeOperatorId);
-  ArtworkLayout.renderArtwork(document.querySelector('.home-art'), operator);
-  const notice = document.querySelector('#home-resource-notice');
-  notice.textContent = operator.resourceNotice;
-  notice.hidden = !operator.resourceNotice;
-  document.querySelector('#home-name').textContent = getAvatarTitle(operator);
-  const skin = document.querySelector('#home-skin');
-  skin.textContent = operator.avatarSubtitle || '';
-  skin.hidden = !skin.textContent;
-  document.querySelector('#home-name').classList.toggle('long', getAvatarTitle(operator).length > 5);
-  document.querySelector('#home-english').textContent = operator.subtitle;
-  document.querySelector('#home-quote').textContent = operator.introduction || '';
+  renderHomeScene(operator);
   const portraits = document.querySelector('#home-portraits');
   portraits.replaceChildren();
   localStorage.setItem(homeQuickChoicesKey, JSON.stringify(homeQuickChoices));
   const choices = homeQuickChoices.slots.map(id => operators.find(item => item.id === id));
+  // The diamond takes one extra character of space, whichever slot is active.
+  const labelUnits = choices.reduce((sum, item) =>
+    sum + Math.max(getAvatarTitle(item).length, item.avatarSubtitle?.length || 0), 1);
+  portraits.style.setProperty('--label-units', labelUnits);
   for (const [index, item] of choices.entries()) {
     const selected = index === homeQuickChoices.activeSlot;
     const button = document.createElement('button');
@@ -297,28 +352,19 @@ function renderWorkbench() {
     button.setAttribute('aria-checked', String(selected));
     button.dataset.label = [getAvatarTitle(item), item.avatarSubtitle].filter(Boolean).join(' · ');
     button.tabIndex = selected ? 0 : -1;
-    const img = document.createElement('img');
-    img.src = item.portraitSrc;
-    img.alt = '';
-    const avatar = document.createElement('span');
-    avatar.className = 'home-avatar';
     const check = document.createElement('span');
     check.className = 'home-avatar-check';
     check.setAttribute('aria-hidden', 'true');
     check.innerHTML = '<svg viewBox="0 0 16 16" fill="none"><path d="m3 8 3 3 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    avatar.append(img, check);
     const label = document.createElement('span');
     label.className = 'home-portrait-label';
     label.textContent = getAvatarTitle(item);
-    const tooltip = document.createElement('span');
-    tooltip.className = 'dock-tooltip';
-    tooltip.append(label);
-    button.append(avatar, tooltip);
+    button.append(check, label);
     if (item.avatarSubtitle) {
       const skin = document.createElement('small');
       skin.className = 'home-portrait-skin';
       skin.textContent = item.avatarSubtitle;
-      tooltip.append(skin);
+      button.append(skin);
     }
     button.addEventListener('click', () => {
       homeQuickChoices.activeSlot = index;
@@ -334,27 +380,168 @@ function renderWorkbench() {
 }
 const homePicker = document.querySelector('#home-picker');
 const homePickerSearch = document.querySelector('#home-picker-search');
+const homePickerOptions = document.querySelector('#home-picker-options');
+const homePickerClose = document.querySelector('#home-picker-close');
+const dockZone = document.querySelector('.home-dock-zone');
+const autoHideDock = document.querySelector('#settings-dock-auto-hide');
+const dockPreference = 'desktop-lappland:dock-auto-hide';
+autoHideDock.checked = localStorage.getItem(dockPreference) === 'true';
+dockZone.classList.toggle('auto-hide', autoHideDock.checked);
+autoHideDock.addEventListener('change', () => {
+  dockZone.classList.remove('pointer-near');
+  dockZone.classList.toggle('auto-hide', autoHideDock.checked);
+  localStorage.setItem(dockPreference, String(autoHideDock.checked));
+});
+let dockHideTimeout;
+function scheduleDockHide() {
+  clearTimeout(dockHideTimeout);
+  if (!autoHideDock.checked || homePicker.open || dockZone.matches(':hover')) return;
+  dockHideTimeout = setTimeout(() => dockZone.classList.remove('pointer-near'), 450);
+}
+dockZone.addEventListener('pointerenter', () => {
+  if (!autoHideDock.checked) return;
+  clearTimeout(dockHideTimeout);
+  dockZone.classList.add('pointer-near');
+});
+dockZone.addEventListener('pointerleave', scheduleDockHide);
+
+function updatePickerEdges() {
+  const { scrollLeft, scrollWidth, clientWidth } = homePickerOptions;
+  homePickerOptions.classList.toggle('more-left', scrollLeft > 1);
+  homePickerOptions.classList.toggle('more-right', scrollLeft + clientWidth < scrollWidth - 1);
+}
+homePickerOptions.addEventListener('scroll', updatePickerEdges);
+new ResizeObserver(updatePickerEdges).observe(homePickerOptions);
+
+// Let Chromium handle horizontal trackpad momentum and snapping. Translate
+// vertical wheel ticks into columns, retaining the destination during a glide.
+let wheelTarget = 0;
+let lastWheelTime = -Infinity;
+homePickerOptions.addEventListener('wheel', event => {
+  const row = homePickerOptions;
+  const limit = row.scrollWidth - row.clientWidth;
+  if (event.ctrlKey || limit <= 1) return;
+  const horizontal = Math.abs(event.deltaX) >= Math.abs(event.deltaY);
+  const delta = horizontal ? event.deltaX : event.deltaY;
+  if (!delta) return;
+  const fresh = event.timeStamp - lastWheelTime > 180;
+  lastWheelTime = event.timeStamp;
+  if (fresh && !homeReducedMotion.matches &&
+      (delta < 0 ? row.scrollLeft <= 1 : row.scrollLeft >= limit - 1)) {
+    row.animate([{translate:'0'}, {translate:Math.sign(delta) * -5 + 'px'}, {translate:'0'}],
+      {duration:200, easing:'ease-out'});
+  }
+  if (horizontal) {
+    wheelTarget = row.scrollLeft;
+    return;
+  }
+  event.preventDefault();
+  const step = row.firstElementChild.getBoundingClientRect().width;
+  const pixels = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? delta : Math.sign(delta) * step;
+  if (fresh) wheelTarget = row.scrollLeft;
+  const distance = fresh && Math.abs(pixels) < step ? Math.sign(delta) * step : pixels;
+  wheelTarget = Math.max(0, Math.min(limit, wheelTarget + distance));
+  row.scrollTo({left:Math.round(wheelTarget / step) * step, behavior:homeReducedMotion.matches ? 'instant' : 'smooth'});
+}, {passive:false});
+
+// Only a confirmed click changes homeOperatorId or the saved quick slots.
+let pickerPreview;
+let pickerHoverTimer;
+function clearPickerPreview({ restore = true } = {}) {
+  clearTimeout(pickerHoverTimer);
+  if (!pickerPreview) return;
+  const { button, video } = pickerPreview;
+  pickerPreview = null;
+  button.classList.remove('previewing');
+  if (video) {
+    video.pause();
+    video.remove();
+  }
+  if (restore) renderHomeScene(homeOperator());
+}
+
+function previewPickerChoice(button) {
+  clearTimeout(pickerHoverTimer);
+  if (pickerPreview?.button === button) return;
+  pickerHoverTimer = setTimeout(() => {
+    if (!homePicker.open || !button.isConnected) return;
+    const operator = operators.find(item => item.id === button.dataset.operatorId);
+    const idle = operator.actions.find(item => item.id === 'relax');
+    const frame = button.querySelector('.picker-sprite');
+    clearPickerPreview({ restore:false });
+    pickerPreview = { button };
+    button.classList.add('previewing');
+    renderHomeScene(operator);
+    const action = operator.actions.find(item => item.id === 'interact');
+    if (homeReducedMotion.matches || !action || !idle.previewLayout) return;
+    const video = document.createElement('video');
+    pickerPreview.video = video;
+    video.muted = true;
+    video.playsInline = true;
+    // Use the idle crop for both frames so the feet stay on the glass edge.
+    positionActionVideo(video, idle.previewLayout);
+    video.onplaying = () => video.classList.add('playing');
+    video.onended = video.onerror = () => video.remove();
+    video.src = action.src;
+    frame.append(video);
+    video.play().catch(() => video.remove());
+  }, 140);
+}
+
+function createPickerActor(button, operator) {
+  const idle = operator.actions.find(item => item.id === 'relax');
+  const stage = document.createElement('span');
+  stage.className = 'picker-stage';
+  stage.setAttribute('aria-hidden', 'true');
+  const frame = document.createElement('span');
+  frame.className = 'picker-sprite';
+  const crop = idle.previewLayout;
+  if (crop) frame.style.setProperty('--sprite-ratio', crop.width / crop.height);
+  const img = document.createElement('img');
+  img.src = idle.previewSrc;
+  img.alt = '';
+  img.draggable = false;
+  frame.append(img);
+  stage.append(frame);
+  button.append(stage);
+  button.dataset.operatorId = operator.id;
+  const preview = () => previewPickerChoice(button);
+  button.addEventListener('pointerenter', preview);
+  button.addEventListener('pointerleave', event => {
+    if (!event.relatedTarget?.closest?.('.home-picker-choice')) clearPickerPreview();
+  });
+  button.addEventListener('focus', () => { if (button.matches(':focus-visible')) preview(); });
+  button.addEventListener('blur', clearPickerPreview);
+}
+
+homePickerOptions.addEventListener('scroll', clearPickerPreview);
+homePickerOptions.addEventListener('scrollend', () => {
+  const target = homePickerOptions.querySelector('.home-picker-choice:focus-visible, .home-picker-choice:hover');
+  if (target && homePicker.open) previewPickerChoice(target);
+});
+window.addEventListener('blur', clearPickerPreview);
+
 function renderHomePicker() {
-  const keyword = homePickerSearch.value.trim().toLowerCase();
-  const matches = operators.filter(operator => `${operator.name} ${operator.subtitle} ${operator.avatarSubtitle} ${operator.id}`.toLowerCase().includes(keyword));
-  const options = document.querySelector('#home-picker-options');
+  clearPickerPreview();
+  const keyword = normalizeOperatorSearch(homePickerSearch.value.trim());
+  const matches = operators.filter(operator => matchesOperatorSearch(operator, keyword));
+  const options = homePickerOptions;
   options.replaceChildren();
   for (const operator of matches) {
     const button = document.createElement('button');
     button.className = 'home-picker-choice';
     button.setAttribute('aria-pressed', String(operator.id === homeOperatorId));
-    const img = document.createElement('img');
-    img.src = operator.portraitSrc;
-    img.alt = '';
+    createPickerActor(button, operator);
     const label = document.createElement('span');
     label.textContent = getAvatarTitle(operator);
-    button.append(img, label);
+    button.append(label);
     if (operator.avatarSubtitle) {
       const skin = document.createElement('small');
       skin.textContent = operator.avatarSubtitle;
       button.append(skin);
     }
     button.addEventListener('click', () => {
+      clearPickerPreview({ restore:false });
       homeOperatorId = operator.id;
       renderWorkbench();
       homePicker.close('selected');
@@ -367,23 +554,21 @@ function renderHomePicker() {
     empty.textContent = '没有找到这位干员';
     options.append(empty);
   }
+  lastWheelTime = -Infinity;
+  options.scrollTo({left:0, behavior:'instant'});
+  updatePickerEdges();
+  homePickerClose.setAttribute('aria-label', homePickerSearch.value ? '清空搜索' : '关闭');
   document.querySelector('#home-picker-status').textContent = `找到 ${matches.length} 位干员`;
-}
-function positionHomePicker() {
-  const anchor = document.querySelector('#home-portraits').closest('.home-dock').getBoundingClientRect();
-  homePicker.style.width = `${Math.min(440, Math.max(340, anchor.width))}px`;
-  homePicker.style.left = `${Math.max(16, Math.min(anchor.left, innerWidth - homePicker.offsetWidth - 16))}px`;
-  homePicker.style.top = `${Math.max(16, anchor.top - homePicker.offsetHeight - 12)}px`;
 }
 document.querySelector('#home-browse').addEventListener('click', () => {
   const active = document.querySelector('.home-portrait[aria-checked=true]');
   if (!active) return;
   document.querySelector('#home-picker-title').textContent = '替换 ' + active.dataset.label;
   homePickerSearch.value = '';
-  renderHomePicker();
   homePicker.returnValue = '';
   homePicker.showModal();
-  positionHomePicker();
+  renderHomePicker();
+  clearTimeout(dockHideTimeout);
   document.querySelector('#home-browse').setAttribute('aria-expanded', 'true');
   homePickerSearch.focus();
 });
@@ -394,19 +579,28 @@ homePicker.addEventListener('keydown', event => {
   event.preventDefault();
   homePicker.close();
 });
-document.querySelector('#home-picker-close').addEventListener('click', () => homePicker.close());
+homePickerClose.addEventListener('click', () => {
+  if (!homePickerSearch.value) return homePicker.close();
+  homePickerSearch.value = '';
+  renderHomePicker();
+  homePickerSearch.focus();
+});
 homePicker.addEventListener('close', () => {
+  clearPickerPreview();
   const browse = document.querySelector('#home-browse');
   browse.setAttribute('aria-expanded', 'false');
   const target = homePicker.returnValue === 'selected'
     ? document.querySelector('.home-portrait[aria-checked="true"]') : browse;
   target.focus();
+  scheduleDockHide();
 });
 homePicker.addEventListener('click', event => {
   const rect = homePicker.getBoundingClientRect();
   if (event.target === homePicker && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)) homePicker.close();
 });
-window.addEventListener('resize', () => { if (homePicker.open) positionHomePicker(); });
+dockZone.addEventListener('pointermove', () => {
+  if (document.body.dataset.input === 'keyboard') document.body.dataset.input = 'pointer';
+});
 document.querySelector('#home-portraits').addEventListener('keydown', event => {
   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
   const buttons = [...document.querySelectorAll('.home-portrait')];
@@ -419,7 +613,7 @@ document.querySelector('#home-portraits').addEventListener('keydown', event => {
 });
 document.querySelector('#home-all-reminders').addEventListener('click', () => setActiveView('reminders'));
 document.querySelector('#home-detail').addEventListener('click', () => {
-  if (homeOperator()) showOperatorDetail(homeOperator().id, 'relax');
+  if (homeOperator()) showOperatorDetail(homeOperator().id);
 });
 async function applyPet(operator, actionId) {
   if (!operator || applyingPetId) return;
@@ -439,9 +633,60 @@ document.querySelector('#home-show-pet').addEventListener('click', () => applyPe
 hideExpiredToggle.addEventListener('change', renderWorkbenchReminders);
 
 const homeView = document.querySelector('#home-view');
+const focusCard = homeView.querySelector('.home-focus-card');
+const startFocus = document.querySelector('#focus-start');
+const dailyFocus = document.querySelector('#focus-settings');
 const expandFocus = document.querySelector('#focus-expand');
 const immerseFocus = document.querySelector('#focus-immerse');
 const exitFocus = document.querySelector('#focus-exit');
+const homeDuration = document.querySelector('#home-duration');
+const focusScale = document.querySelector('.focus-scale');
+const scaleMarks = focusScale.querySelector('.focus-scale-marks');
+const focusClock = document.querySelector('#focus-clock');
+
+function formatFocusClock(seconds) {
+  return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+// Select 15–60 minutes before starting. A collapsed session counts down to zero.
+function renderFocusScale(remaining, preview = homeDuration.matches(':active')) {
+  const active = ['running','paused'].includes(focusTimer.status);
+  const min = active ? 0 : Number(homeDuration.min);
+  const max = active ? Math.ceil(focusTimer.duration / 60 / 15) * 15 : Number(homeDuration.max);
+  const range = `${min}-${max}`;
+  if (scaleMarks.dataset.range !== range) {
+    const marks = [];
+    const step = max > 60 ? 5 : 1;
+    for (let minute = min; minute <= max; minute += step) {
+      const mark = document.createElement('span');
+      mark.style.bottom = `${(minute - min) / (max - min) * 100}%`;
+      if (minute % 5 === 0) mark.className = 'major';
+      if (minute % (max > 60 ? 30 : 15) === 0 || minute === max) mark.textContent = minute;
+      marks.push(mark);
+    }
+    scaleMarks.replaceChildren(...marks);
+    scaleMarks.dataset.range = range;
+  }
+  homeDuration.disabled = active;
+  const duration = focusTimer.duration / 60;
+  let minutes = remaining / 60;
+  if (!active) {
+    if (!preview) homeDuration.value = duration;
+    minutes = preview ? homeDuration.valueAsNumber : duration;
+    if (preview) focusClock.textContent = formatFocusClock(minutes * 60);
+    homeDuration.setAttribute('aria-valuetext', `${minutes} 分钟`);
+  }
+  // Older timers can exceed today's picker bounds. Never mark 90 minutes as 60.
+  focusScale.querySelector('.focus-scale-hand').hidden = minutes < min || minutes > max;
+  focusScale.style.setProperty('--position', `${(minutes - min) / (max - min) * 100}%`);
+}
+homeDuration.addEventListener('input', () => renderFocusScale(focusTimer.remaining(), true));
+homeDuration.addEventListener('change', () => setFocusDuration(homeDuration.valueAsNumber));
+homeDuration.addEventListener('click', () => {
+  // Reselecting the clamped endpoint of a legacy timer fires no change event.
+  if (focusTimer.duration !== homeDuration.valueAsNumber * 60) setFocusDuration(homeDuration.valueAsNumber);
+});
+
 let hideControlsTimeout;
 function showFocusControls() {
   clearTimeout(hideControlsTimeout);
@@ -454,19 +699,74 @@ function showFocusControls() {
   }, 3000);
 }
 
+// Measure the controls, not the artwork. A reversal starts at the live on-screen position.
+let layoutAnimations = [];
+for (const type of ['animationend','animationcancel']) {
+  expandFocus.addEventListener(type, event => {
+    if (event.animationName === 'focus-drop') focusCard.classList.remove('splitting');
+  });
+}
+function prepareFocusMotion(event) {
+  const animate = document.body.dataset.view === 'home' && document.body.dataset.input !== 'keyboard'
+    && !homeReducedMotion.matches;
+  const travel = animate && (event === 'expand' || event === 'collapse');
+  const controls = [focusClock, startFocus];
+  const before = travel && controls.map(el => el.getBoundingClientRect());
+  for (const animation of layoutAnimations) animation.cancel();
+  layoutAnimations = [];
+  focusCard.classList.toggle('splitting',animate && event === 'start');
+  if (!travel) return;
+  return () => {
+    const timing = {duration:410, easing:'cubic-bezier(.32,0,.16,1)'};
+    controls.forEach((el, i) => {
+      const from = before[i];
+      const to = el.getBoundingClientRect();
+      const dx = from.left - to.left + (from.width - to.width) / 2;
+      const dy = from.top - to.top + (from.height - to.height) / 2;
+      const scale = el === focusClock ? from.height / to.height : 1;
+      layoutAnimations.push(el.animate([
+        {translate:`${dx}px ${dy}px`,scale}, {translate:'0 0',scale:1}
+      ], timing));
+    });
+    const expanded = event === 'expand';
+    const ruler = expanded ? homeFocusTimeline.element : focusScale;
+    layoutAnimations.push(ruler.animate([
+      {opacity:0, transform:expanded ? 'scaleX(.18)' : 'scaleY(.35)'},
+      {opacity:1, transform:'none'}
+    ], {...timing, duration:300, delay:expanded ? 110 : 0, fill:'backwards'}));
+    // The moving pause button crosses both destinations before it settles.
+    const reveal = (el,delay) => layoutAnimations.push(
+      el.animate([{opacity:0},{opacity:1}],{duration:125,delay,fill:'backwards'})
+    );
+    reveal(expandFocus,expanded ? 130 : 295);
+    reveal(dailyFocus,expanded ? 165 : 280);
+    if (expanded) {
+      reveal(focusCard.querySelector('header'),165);
+      reveal(document.querySelector('#focus-end'),345);
+    }
+  };
+}
+
 function changeFocusLayout(event) {
+  cancelFocusHold();
   const previousFocus = document.activeElement.id;
   const mode = nextFocusLayout(homeView.dataset.focusLayout,event);
   const immersive = mode === 'immersive';
+  const playMotion = event === 'resume' ? null : prepareFocusMotion(event);
   homeView.dataset.focusLayout = mode;
+  homeFocusTimeline.element.hidden = mode === 'compact';
+  homeFocusTimeline.update(focusTimer);
   const active = ['running','paused'].includes(focusTimer.status);
-  expandFocus.hidden = !active || immersive;
+  expandFocus.hidden = !active;
+  expandFocus.inert = immersive;
   expandFocus.textContent = mode === 'compact' ? '展开' : '收起';
+  expandFocus.title = mode === 'compact' ? '展开专注' : '收起专注';
   expandFocus.setAttribute('aria-expanded',String(mode === 'expanded'));
-  immerseFocus.hidden = mode !== 'expanded';
+  immerseFocus.hidden = mode === 'compact';
   exitFocus.hidden = !immersive;
   for (const el of document.querySelectorAll('.sidebar,.theme-control,.home-top,.home-focus-card header')) el.inert = immersive;
   for (const el of homeView.querySelectorAll('.home-dock,.home-actions')) el.inert = mode !== 'compact';
+  playMotion?.();
   showFocusControls();
   if (event === 'immerse') {
     // Pointer entry leaves the controls free to fade. Keyboard users keep focus.
@@ -515,26 +815,30 @@ function renderFocus() {
     ring.setAttribute('aria-valuenow', String(progress));
     ring.setAttribute('aria-valuetext', `${progress}%，${{ ready: '准备开始', running: '专注中', paused: '已暂停', finished: '已完成' }[focusTimer.status]}`);
   });
-  document.querySelector('#focus-clock').textContent = `${String(Math.floor(remaining / 60)).padStart(2, '0')}:${String(remaining % 60).padStart(2, '0')}`;
+  focusClock.textContent = formatFocusClock(remaining);
+  renderFocusScale(remaining);
   const status = focusTimer.status;
   const statusText = { ready: '准备开始', running: '专注中', paused: '已暂停', finished: '已完成' }[status];
   const statusNode = document.querySelector('#focus-status');
   if (statusNode.textContent !== statusText) statusNode.textContent = statusText;
-  document.querySelector('.home-focus-card').dataset.focusState = status;
+  focusCard.dataset.focusState = status;
   document.querySelector('#focus-start-label').textContent = { ready: '开始', running: '暂停', paused: '继续', finished: '再次开始' }[status];
-  document.querySelector('#focus-start').setAttribute('aria-label', { ready: '开始专注', running: '暂停专注', paused: '继续专注', finished: '再次开始' }[status]);
+  const action = { ready: '开始专注', running: '暂停专注', paused: '继续专注', finished: '再次开始' }[status];
+  startFocus.setAttribute('aria-label', action);
+  startFocus.title = ['running','paused'].includes(status) ? `${action}，长按结束专注` : action;
   homeFocusTimeline.update(focusTimer);
   document.querySelector('#focus-end').hidden = status !== 'running' && status !== 'paused';
-  document.querySelector('#focus-settings').textContent = ['running','paused'].includes(status) ? '查看专注' : '设置时长';
   renderFocusPage();
   document.querySelector('#home-focus-goal').textContent = focusGoal;
   document.querySelector('#focus-total').textContent = ((Number(focusTotals[formatDateValue(new Date())]) || 0) / 3600).toFixed(1).replace(/\.0$/, '');
 }
-document.querySelector('#focus-start').addEventListener('click', () => {
-  const wasRunning = focusTimer.status === 'running';
-  renderFocus();
+startFocus.addEventListener('click', event => {
+  if (event.detail && suppressFocusClick) return;
   // A stale pause click after wake must not start another session.
-  if (wasRunning && focusTimer.status === 'finished') return;
+  if (focusTimer.status === 'running' && focusTimer.remaining() === 0) {
+    renderFocus();
+    return;
+  }
   if (focusTimer.status === 'running') focusTimer.pause();
   else {
     const resume = focusTimer.status === 'paused';
@@ -544,11 +848,7 @@ document.querySelector('#focus-start').addEventListener('click', () => {
   saveFocus();
   renderFocus();
 });
-document.querySelector('#focus-settings').addEventListener('click', () => {
-  setActiveView('focus');
-  renderFocusPage();
-  document.querySelector('#focus-page-title').focus({preventScroll:true});
-});
+dailyFocus.addEventListener('click', () => setActiveView('focus'));
 const endDialog = document.querySelector('#focus-end-dialog');
 const endHandle = document.querySelector('#focus-end-handle');
 const endTrack = endHandle.parentElement;
@@ -607,15 +907,59 @@ endDialog.addEventListener('close', resetEndSlide);
 window.addEventListener('blur', resetEndSlide);
 document.addEventListener('visibilitychange', () => { if (document.hidden) resetEndSlide(); });
 document.querySelector('#focus-end').addEventListener('click', () => openFocusEndDialog());
-endDialog.addEventListener('close', () => {
-  if (endDialog.returnValue !== 'end') return;
+function endFocusSession() {
   renderFocus();
   if (!['running','paused'].includes(focusTimer.status)) return;
   creditFocus(focusTimer.end());
   changeFocusLayout('end');
   renderFocus();
   workbenchFeedback('已结束本次专注');
+}
+endDialog.addEventListener('close', () => {
+  if (endDialog.returnValue === 'end') endFocusSession();
 });
+
+// A held or canceled pointer must not trigger the following click on the reset button.
+const holdDuration = 900;
+let focusHold = null;
+let suppressFocusClick = false;
+function cancelFocusHold() {
+  if (!focusHold) return;
+  clearTimeout(focusHold.timeout);
+  focusHold = null;
+  startFocus.classList.remove('holding');
+}
+startFocus.style.setProperty('--hold-duration', `${holdDuration}ms`);
+startFocus.addEventListener('pointerdown', event => {
+  if (event.button !== 0 || !event.isPrimary || focusHold) return;
+  suppressFocusClick = false;
+  if (!['running','paused'].includes(focusTimer.status)) return;
+  suppressFocusClick = true;
+  startFocus.setPointerCapture(event.pointerId);
+  startFocus.classList.add('holding');
+  focusHold = {
+    id:event.pointerId, started:performance.now(),
+    timeout:setTimeout(() => {
+      cancelFocusHold();
+      if (document.body.dataset.view === 'home' && !document.hidden) endFocusSession();
+    },holdDuration)
+  };
+});
+startFocus.addEventListener('pointermove', event => {
+  if (focusHold?.id !== event.pointerId) return;
+  const rect = startFocus.getBoundingClientRect();
+  if (event.clientX < rect.left || event.clientX > rect.right ||
+      event.clientY < rect.top || event.clientY > rect.bottom) cancelFocusHold();
+});
+startFocus.addEventListener('pointerup', event => {
+  if (focusHold?.id !== event.pointerId) return;
+  suppressFocusClick = performance.now() - focusHold.started >= 300;
+  cancelFocusHold();
+});
+for (const type of ['pointercancel','lostpointercapture','blur']) startFocus.addEventListener(type,cancelFocusHold);
+window.addEventListener('blur',cancelFocusHold);
+document.addEventListener('visibilitychange',cancelFocusHold);
+document.addEventListener('keydown',event => { if (event.key === 'Escape') cancelFocusHold(); });
 changeFocusLayout(['running','paused'].includes(focusTimer.status) ? 'restore' : 'ready');
 setActiveView('home');
 renderFocus();

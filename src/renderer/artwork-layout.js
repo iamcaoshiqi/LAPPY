@@ -21,12 +21,8 @@
     };
   }
 
-  function getHomeArtBounds(view) {
+  function getHomeArtBounds(view, canvas) {
     // The panel width and bottom row are reserved even while their contents are hidden.
-    const canvas = view.querySelector('.home-art').getBoundingClientRect();
-    if (view.dataset.focusLayout === 'immersive') {
-      return { x:canvas.width * .29, y:canvas.height * .055, width:canvas.width * .42, height:canvas.height * .55 };
-    }
     const left = view.querySelector('.home-heading').getBoundingClientRect().right + 14;
     const right = view.querySelector('.today-panel').getBoundingClientRect().left - 14;
     const top = view.getBoundingClientRect().top + 4;
@@ -51,9 +47,8 @@
       const home = element.classList.contains('home-art');
       const view = element.closest('.view');
       const heading = view.querySelector(home ? '.home-heading' : '.detail-heading');
-      const lowerPanel = view.querySelector(home ? '.home-bottom' : '.action-panel');
+      const lowerPanel = home ? view.querySelector('.home-bottom') : null;
       const rightPanel = home ? view.querySelector('.today-panel') : null;
-      const scroll = home ? null : view.querySelector('.detail-scroll');
       element.layoutArtwork = () => {
         const image = element.firstElementChild;
         if (!image) return;
@@ -61,28 +56,45 @@
         if (!canvas.width || !canvas.height) return;
         let gap;
         if (home) {
-          gap = getHomeArtBounds(view);
+          gap = getHomeArtBounds(view, canvas);
         } else {
-          const left = heading.getBoundingClientRect().right + 14;
+          const edge = heading.getBoundingClientRect().right;
+          const left = edge + 14;
           const top = view.getBoundingClientRect().top + 4;
+          element.style.setProperty('--detail-edge', `${edge - canvas.left}px`);
           gap = { x:left - canvas.left, y:top - canvas.top,
             width:Math.max(1,view.getBoundingClientRect().right - 26 - left),
-            height:Math.max(1,lowerPanel.getBoundingClientRect().top + scroll.scrollTop - 14 - top) };
+            height:Math.max(1,canvas.bottom - 26 - top) };
         }
         const composition = element.artworkComposition;
         const placement = composition[home ? 'home' : 'detail'];
         const frame = composeArtwork(canvas.width, canvas.height, gap, composition.focus, placement);
+        if (home) {
+          // Long signatures may extend into the free space before the portrait.
+          const [focusLeft] = placement.focus ?? composition.focus;
+          const subjectLeft = frame.left + focusLeft * frame.size;
+          heading.style.setProperty('--signature-overhang', `${Math.max(0, subjectLeft - gap.x)}px`);
+          // Keep one coordinate system so the same image can glide between both poses.
+          const wide = composeArtwork(innerWidth, innerHeight, {
+            x: innerWidth * .29, y: innerHeight * .055, width: innerWidth * .42, height: innerHeight * .55
+          }, composition.focus, placement);
+          const dx = wide.left - canvas.left - frame.left;
+          const dy = wide.top - canvas.top - frame.top;
+          element.style.setProperty('--immersive-art', `translate(${dx}px, ${dy}px) scale(${wide.size / frame.size})`);
+          element.style.setProperty('--art-bleed', `${-canvas.left}px`);
+        }
         // Fade busy scenery at the actual UI boundaries as the window resizes.
-        if (composition.softEdges && !placement.fullScene) {
+        if (home && composition.softEdges && !placement.fullScene) {
           element.style.setProperty('--art-left', `${gap.x}px`);
           element.style.setProperty('--art-right', `${gap.x + gap.width}px`);
           element.style.setProperty('--art-bottom', `${gap.y + gap.height}px`);
+          element.style.setProperty('--mask-shift', `${innerWidth / 2 - canvas.left - gap.x - gap.width / 2}px`);
         }
         const bounds = { width: `${frame.size}px`, height: `${frame.size}px`, left: `${frame.left}px`, top: `${frame.top}px` };
         for (const layer of element.children) Object.assign(layer.style, bounds);
       };
       const observer = new ResizeObserver(element.layoutArtwork);
-      for (const target of [element, heading, lowerPanel, rightPanel, scroll].filter(Boolean)) observer.observe(target);
+      for (const target of [element, heading, lowerPanel, rightPanel, view].filter(Boolean)) observer.observe(target);
     }
     const source = operator.artworkSrc;
     if (element.firstElementChild?.artworkSource === source) {
@@ -103,13 +115,17 @@
       await image.decode();
     } catch {
       if (element.pendingArtwork !== image) return;
-      missing = true;
-      image.src = './assets/operator-placeholder.svg';
-      try {
-        await image.decode();
-      } catch {
-        if (element.pendingArtwork === image) element.pendingArtwork = null;
-        return;
+      // Chromium can reject speculative decoding during rapid switches even
+      // when the PNG loaded. Let it paint normally in that case.
+      if (!image.complete || !image.naturalWidth) {
+        missing = true;
+        image.src = './assets/operator-placeholder.svg';
+        try {
+          await image.decode();
+        } catch {
+          if (element.pendingArtwork === image) element.pendingArtwork = null;
+          return;
+        }
       }
     }
     if (element.pendingArtwork !== image) return;

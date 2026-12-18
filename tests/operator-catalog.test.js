@@ -14,6 +14,8 @@ test('Notion catalog maps each identity to its own bundled assets', () => {
   for (const row of snapshot.entries) {
     const op = operators.find(item => item.id === row.id);
     assert.equal(op.avatarTitle, row.name);
+    assert.ok(row.englishName?.trim(), `${row.id}: missing English name`);
+    assert.equal(op.subtitle, row.englishName);
     assert.equal(op.avatarSubtitle, row.skin === 'default' ? '' : row.skin);
     assert.equal(op.resourceId, row.id);
     assert.equal(path.basename(op.assetDir).toLowerCase(), row.id);

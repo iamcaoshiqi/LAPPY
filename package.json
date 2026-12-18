@@ -59,13 +59,13 @@
     ],
     "mac": {
       "forceCodeSigning": true,
-      "artifactName": "Lappy-0.1.34-${arch}.${ext}",
+      "artifactName": "Lappy-0.1.35-${arch}.${ext}",
       "target": [
         "dmg"
       ],
       "identity": "Ruizhi Cao (HB5RGH3NMR)",
-      "bundleVersion": "0.1.34",
-      "bundleShortVersion": "0.1.34",
+      "bundleVersion": "0.1.35",
+      "bundleShortVersion": "0.1.35",
       "notarize": true,
       "signIgnore": [
         ".*/Contents/Resources/app\\.asar$",

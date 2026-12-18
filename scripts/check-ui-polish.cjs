@@ -1,3 +1,4 @@
+const selectTheme = require('./select-theme.cjs');
 const { _electron } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -31,15 +32,15 @@ async function fullyVisible(page, selector) {
     for (const [width, height] of [[1020,708], [1487,1058]]) {
       await app.evaluate(({BrowserWindow}, size) => BrowserWindow.getAllWindows().find(win=>win.getTitle()==='Lappy').setContentSize(...size), [width,height]);
       for (const theme of ['light','dark']) {
-        await page.locator(`.theme-control [data-theme-choice="${theme}"]`).click();
+        await selectTheme(page, theme);
         await page.locator('.nav-item[data-view="home"]').click();
         await check(`readable home labels ${theme}/${width}`, async () => {
           const fonts = await page.locator('.home-portrait span,#focus-start').evaluateAll(els=>els.map(el=>parseFloat(getComputedStyle(el).fontSize)));
           assert.ok(fonts.every(size=>size>=12), fonts.join(','));
         });
-        await check(`selected text contrast ${theme}/${width}`, async () => {
+        await check(`selected icon contrast ${theme}/${width}`, async () => {
           await page.waitForFunction(()=>document.getAnimations().every(animation=>animation.playState!=='running'));
-          const colors=await page.locator('.theme-control [aria-pressed="true"]').evaluate(el=>({fg:getComputedStyle(el).color,bg:getComputedStyle(el).backgroundColor}));
+          const colors=await page.locator('.theme-indicator').evaluate(el=>({fg:getComputedStyle(el).color,bg:getComputedStyle(el.parentElement).backgroundColor}));
           const luminance = color => color.match(/[\d.]+/g).slice(0,3).map(Number).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;}).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
           const sorted=[luminance(colors.fg),luminance(colors.bg)].sort((a,b)=>a-b);
           assert.ok((sorted[1]+.05)/(sorted[0]+.05)>=4.5, JSON.stringify(colors));

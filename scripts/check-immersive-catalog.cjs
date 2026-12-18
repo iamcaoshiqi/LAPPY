@@ -1,3 +1,4 @@
+const selectTheme = require('./select-theme.cjs');
 const { _electron } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -20,7 +21,7 @@ fs.writeFileSync(bootstrap,`const {app}=require('electron');require('os').homedi
   for(const [width,height] of [[1020,708],[1487,1018]]) {
    await app.evaluate(({BrowserWindow},size)=>BrowserWindow.getAllWindows().find(win=>win.getTitle()==='Lappy').setContentSize(...size),[width,height]);
    for(const theme of ['light','dark']) {
-    await page.locator(`.theme-control [data-theme-choice="${theme}"]`).click();
+    await selectTheme(page, theme);
     await page.locator('#operator-view').evaluate(el=>el.scrollTop=0);
     const firstRow = await page.locator('.operator-card').evaluateAll(cards=>cards.filter(card=>card.offsetTop===cards[0].offsetTop).map(card=>card.dataset.operatorId));
     assert.equal(firstRow.length,4);

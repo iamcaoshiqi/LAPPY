@@ -1,3 +1,4 @@
+const selectTheme = require('./select-theme.cjs');
 const { _electron } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -74,7 +75,7 @@ require(${JSON.stringify(path.join(root,'src/main.js'))});
     assert.match(await bubble.locator('#reminder-bubble').evaluate(el=>getComputedStyle(el).backdropFilter),/blur/);
     await bubble.screenshot({path:path.join(output,'foreground-bubble.png')});
     for (const theme of ['dark','light']) {
-      await page.locator(`.theme-control [data-theme-choice="${theme}"]`).click();
+      await selectTheme(page, theme);
       await bubble.waitForFunction(theme=>document.documentElement.dataset.appearance===theme,theme);
       await bubble.screenshot({path:path.join(output,`bubble-${theme}.png`)});
       if (process.env.CAPTURE_NATIVE === '1') {

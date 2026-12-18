@@ -1,3 +1,4 @@
+const selectTheme = require('./select-theme.cjs');
 const {_electron} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -29,7 +30,7 @@ fs.writeFileSync(bootstrap, `const {app}=require('electron');require('node:os').
         BrowserWindow.getAllWindows().find(win => win.getTitle() === 'Lappy').webContents.setZoomFactor(zoom);
       }, managerContentZoom(...contentSize));
       for (const theme of ['light','dark']) {
-        await page.locator(`.theme-control [data-theme-choice="${theme}"]`).click();
+        await selectTheme(page, theme);
         for (const [view,selector] of [['home','#home-show-pet'],['reminders','#save-reminder'],['settings','#about-open']]) {
           await page.locator(`.nav-item[data-view="${view}"]`).click();
           await page.locator(selector).scrollIntoViewIfNeeded();

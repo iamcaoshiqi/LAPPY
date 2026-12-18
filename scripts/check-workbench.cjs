@@ -1,3 +1,4 @@
+const selectTheme = require('./select-theme.cjs');
 const { _electron: electron } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
@@ -20,14 +21,55 @@ try {
  const errors=[];page.on('pageerror', e=>errors.push(e.message));
  app.on('window', window=>window.on('pageerror', error=>errors.push(error.message)));
  await page.waitForSelector('.home-portrait');
- assert.deepEqual(await page.locator('.nav-item span').allTextContents(), ['首页','干员与时装','提醒','设置']);
+ assert.deepEqual(await page.locator('.nav-item span').allTextContents(), ['首页','干员与时装','提醒','专注时间','设置']);
  assert.equal(await page.locator('.nav-item.active').getAttribute('data-view'),'home');
- await page.locator('.theme-control [data-theme-choice="light"]').click();
+ const capsule = page.getByRole('radiogroup',{name:'外观主题'});
+ const reminder = page.locator('.today-panel');
+ const originalBox = await reminder.boundingBox();
+ const activeTheme = capsule.getByRole('radio',{checked:true});
+ async function checkTheme(name) {
+  assert.equal(await activeTheme.getAttribute('aria-label'), name);
+  const icon = await activeTheme.boundingBox();
+  const glass = await capsule.locator('.theme-indicator').boundingBox();
+  assert.ok(Math.abs(icon.x+icon.width/2-glass.x-glass.width/2)<1,'glass tracks selected icon');
+  const box = await capsule.boundingBox();
+  assert.ok(box.y+box.height < originalBox.y,'controls stay above reminders');
+  assert.deepEqual(await reminder.boundingBox(),originalBox);
+ }
+ assert.deepEqual(await capsule.getByRole('radio').evaluateAll(items=>items.map(item=>item.title)),['临光','跟随系统','夜半']);
+ await checkTheme('跟随系统');
+ assert.equal(await capsule.locator('.theme-corona').evaluate(el=>getComputedStyle(el).opacity),'1');
+ assert.equal(await capsule.locator('.theme-glint').evaluate(el=>getComputedStyle(el).opacity),'0');
+ await selectTheme(page, 'light');
+ await checkTheme('临光');
+ assert.equal(await page.locator('.appearance-options [aria-pressed=true]').textContent(),'临光');
  await page.screenshot({path:outputDir+'/workbench-light.png'});
  console.log('initial', await page.locator('#home-view').isVisible(), await page.locator('.home-portrait').count());
- await page.locator('.theme-control [data-theme-choice="dark"]').click();
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ const moon = capsule.getByRole('radio',{name:'夜半'});
+ const sun = capsule.getByRole('radio',{name:'临光'});
+ await moon.click();
+ await page.waitForFunction(()=>{
+  const spread = document.getAnimations().find(a=>a.animationName==='daylight-spread');
+  const slide = document.querySelector('.theme-control').getAnimations().find(a=>a.transitionProperty==='--day-phase');
+  if (!slide || !spread) return false;
+  spread.pause();
+  slide.pause();
+  slide.currentTime = slide.effect.getTiming().duration/2;
+  return true;
+ },null,{timeout:2500});
+ assert.equal(await capsule.locator('.theme-corona').evaluate(el=>getComputedStyle(el).opacity),'1');
+ assert.equal(await capsule.locator('.theme-glint').evaluate(el=>getComputedStyle(el).opacity),'1');
+ assert.equal(await activeTheme.getAttribute('aria-label'),'夜半','crossing the eclipse does not select system');
+ const sunBox = await sun.boundingBox();
+ await page.mouse.click(sunBox.x+sunBox.width/2,sunBox.y+sunBox.height/2);
+ await page.waitForFunction(()=>document.documentElement.dataset.appearance==='light',null,{timeout:2000});
+ await page.waitForFunction(async ()=>(await window.desktopPet.getPreferences()).appearance==='light');
+ await selectTheme(page, 'dark');
+ await checkTheme('夜半');
  await page.reload(); await page.waitForSelector('.home-portrait',{state:'attached'});
  assert.equal(await page.locator('html').getAttribute('data-appearance'),'dark');
+ await checkTheme('夜半');
  await page.screenshot({path:outputDir+'/workbench-dark.png'});
  await page.locator('#focus-start').click();
  assert.equal(await page.locator('#focus-status').textContent(),'专注中');
@@ -35,6 +77,7 @@ try {
  assert.equal(await page.locator('#focus-status').textContent(),'已暂停');
  await page.reload(); await page.waitForSelector('.home-portrait',{state:'attached'});
  assert.equal(await page.locator('#focus-status').textContent(),'已暂停');
+ await page.locator('#focus-expand').click();
  await page.locator('#focus-end').click();
  await page.locator('#focus-end-handle').press('End');
  await page.locator('#focus-end-handle').press('Enter');
@@ -63,6 +106,14 @@ try {
  assert.ok(decodeURI(homeArt).includes('立绘/wisadel.png'));
  await page.locator('#home-detail').click();
  assert.equal(await page.locator('#detail-name').textContent(),'维什戴尔');
+ assert.equal(await activeTheme.getAttribute('aria-label'),'夜半');
+ await activeTheme.focus();
+ await page.keyboard.press('ArrowDown');
+ assert.equal(await page.evaluate(()=>document.activeElement.dataset.themeChoice),'light');
+ await page.keyboard.press('ArrowRight');
+ assert.equal(await page.evaluate(()=>document.activeElement.dataset.themeChoice),'system');
+ assert.equal(await page.locator('#detail-name').textContent(),'维什戴尔');
+ assert.equal(await activeTheme.getAttribute('aria-label'),'跟随系统');
  assert.equal(await page.locator('#operator-banner img').getAttribute('src'),homeArt);
  await page.locator('.nav-item[data-view="operator"]').click();
  assert.ok(await page.locator('#operator-list-page').isVisible());
@@ -85,10 +136,14 @@ try {
  assert.ok(assets.every(x=>x.loaded&&x.width>0&&x.height>0));
  await page.locator('#sidebar-toggle').click();
  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Lappy').setContentSize(1487,1018));
- await page.locator('.theme-control [data-theme-choice="light"]').click();
+ await selectTheme(page, 'light');
  await page.screenshot({path:outputDir+'/workbench-light-large.png'});
- await page.locator('.theme-control [data-theme-choice="dark"]').click();
+ await selectTheme(page, 'dark');
  await page.screenshot({path:outputDir+'/workbench-dark-large.png'});
+ const largeTrigger = await capsule.boundingBox();
+ const largeReminder = await reminder.boundingBox();
+ assert.ok(Math.abs(largeTrigger.x+largeTrigger.width-largeReminder.x-largeReminder.width)<1,'theme and reminder right edges align');
+ assert.ok(largeTrigger.y+largeTrigger.height<largeReminder.y);
  await page.locator('#home-reminder-toggle').click();
  await page.locator('#reminder-content').fill('工作台验收提醒');
  await page.locator('#reminder-repeat-trigger').click();
@@ -96,14 +151,22 @@ try {
  await page.locator('#reminder-form button[type="submit"]').click();
  await page.locator('.nav-item[data-view="home"]').click();
  assert.ok((await page.locator('#home-reminders').textContent()).includes('工作台验收提醒'));
- await page.locator('.theme-control [data-theme-choice="system"]').click();
- await page.emulateMedia({colorScheme:'light'});
- assert.equal(await page.locator('html').getAttribute('data-appearance'),'light');
+ await selectTheme(page, 'system');
+ await page.emulateMedia({colorScheme:'dark'});
+ await page.waitForFunction(()=>document.documentElement.dataset.appearance==='dark');
+ assert.equal(await activeTheme.getAttribute('aria-label'),'跟随系统');
+ await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
+ await page.waitForFunction(()=>document.documentElement.dataset.appearance==='light');
+ assert.equal(await activeTheme.getAttribute('aria-label'),'跟随系统');
+
+ await capsule.getByRole('radio',{name:'夜半'}).click();
+ assert.equal(await capsule.evaluate(el=>el.getAnimations({subtree:true}).length),0);
+ await page.emulateMedia({reducedMotion:'no-preference'});
 
  // Verify new pages and real state changes at the shipped minimum window size.
  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Lappy').setContentSize(1020,740));
  for (const theme of ['light','dark']) {
-  await page.locator(`.theme-control [data-theme-choice="${theme}"]`).click();
+  await selectTheme(page, theme);
   await page.locator('.nav-item[data-view="operator"]').click();
   await page.locator('#operator-search').fill('');
   await page.screenshot({path:outputDir+`/browse-${theme}.png`});
@@ -111,13 +174,13 @@ try {
   assert.equal(await page.locator('.operator-card').count(),require('../src/data/operator-catalog.json').entries.length);
   await page.locator('#large-list-mode').click();
   await page.locator('.operator-card[data-operator-id="lappland"]').click();
-  await page.waitForFunction(()=>[...document.querySelectorAll('#asset-list img')].every(img=>img.complete&&img.naturalWidth>0));
+  await page.waitForFunction(()=>[...document.querySelectorAll('#preview-poster')].every(img=>img.complete&&img.naturalWidth>0));
   await page.screenshot({path:outputDir+`/detail-${theme}.png`});
   for (const action of ['relax','interact','sit','sleep']) {
    await page.locator(`.asset-row[data-action-id="${action}"]`).click();
    await page.waitForFunction(()=>document.querySelector('#preview-video').readyState>=2);
   }
-  assert.ok(await page.locator('.asset-row.active #preview-video').isVisible());
+  assert.ok(await page.locator('.detail-stage #preview-video').isVisible());
   await page.locator('.nav-item[data-view="reminders"]').click();
   assert.ok(await page.locator('#preview-video').evaluate(video=>video.paused));
   await page.screenshot({path:outputDir+`/reminders-${theme}.png`});

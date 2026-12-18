@@ -1,4 +1,4 @@
-html,body { margin:0;width:100%;background:transparent;font-family:Inter,"PingFang SC","Microsoft YaHei",sans-serif; }
+html,body { margin:0;width:100%;background:transparent; }
 body { box-sizing:border-box;overflow:hidden; }
 :root { --bubble-glass:rgba(255,252,248,.56);--bubble-shine:rgba(255,255,255,.32); }
 :root[data-appearance="dark"] { --bubble-glass:rgba(32,32,32,.52);--bubble-shine:rgba(255,255,255,.12); }
@@ -9,7 +9,7 @@ body { box-sizing:border-box;overflow:hidden; }
 #bubble-time { display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--wb-muted);font-size:12px;margin:10px 0 14px;font-variant-numeric:tabular-nums; }
 #bubble-time span:empty { display:none; }
 .bubble-actions { display:flex;gap:8px; }
-button { font:inherit;font-size:12px;border:1px solid var(--wb-border);border-radius:8px;padding:7px 12px;background:var(--wb-selected);color:var(--wb-text);cursor:pointer; }
+button { font-size:12px;border:1px solid var(--wb-border);border-radius:8px;padding:7px 12px;background:var(--wb-selected);color:var(--wb-text);cursor:pointer; }
 #bubble-close { border-color:transparent;background:transparent;color:var(--wb-muted); }
 button:focus-visible { outline:2px solid var(--wb-accent);outline-offset:2px; }
 @media (hover:hover) { button:hover { border-color:var(--wb-accent); } }

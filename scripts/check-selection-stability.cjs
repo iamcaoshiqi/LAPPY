@@ -36,13 +36,16 @@ fs.writeFileSync(bootstrap, `const {app}=require('electron');require('os').homed
       console.log('PASS: quick choices retain slots and survive reload');
     } catch (error) { failures.push(error.message); }
     await page.locator('#home-detail').click();
-    await page.waitForFunction(() => document.querySelector('.asset-row.active video')?.currentTime > 0);
+    await page.waitForFunction(() => document.querySelector('#preview-video')?.currentTime > 0);
     for (const size of [[1020, 740], [1487, 1058]]) {
       await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows().find(win => win.getTitle() === 'Lappy').setContentSize(...size), size);
       for (const actionId of ['interact', 'sit', 'sleep', 'relax']) {
         const samples = await page.evaluate(async actionId => {
           const row = document.querySelector(`[data-action-id="${actionId}"]`);
-          const read = () => [row, row.querySelector('.asset-media'), row.querySelector('strong')].map(el => el.getBoundingClientRect().x);
+          const read = () => [row, document.querySelector('.asset-frame'), document.querySelector('#select-action')].map(el => {
+            const r = el.getBoundingClientRect();
+            return r.x + r.width / 2;
+          });
           const frames = [read()];
           row.click();
           frames.push(read());
@@ -50,7 +53,7 @@ fs.writeFileSync(bootstrap, `const {app}=require('electron');require('os').homed
           return frames;
         }, actionId);
         const shifts = samples[0].map((_, i) => Math.max(...samples.map(s => s[i])) - Math.min(...samples.map(s => s[i])));
-        console.log(size.join('x'), actionId, 'horizontal movement (card, media, text):', shifts);
+        console.log(size.join('x'), actionId, 'horizontal movement (action, sprite, apply button):', shifts);
         try { assert.ok(shifts.every(shift => shift < 1), 'action selection shifts horizontally'); }
         catch (error) { failures.push(error.message); }
       }

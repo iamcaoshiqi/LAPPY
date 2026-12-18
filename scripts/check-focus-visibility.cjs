@@ -13,6 +13,7 @@ app.whenReady().then(async () => {
   const win = BrowserWindow.getAllWindows()[0];
   if (win.webContents.isLoading()) await new Promise(resolve => win.webContents.once('did-finish-load', resolve));
   await win.webContents.executeJavaScript("document.querySelector('#focus-start').click()");
+  await win.webContents.executeJavaScript("document.querySelector('#focus-expand').click()");
   await wait(100);
   const state = () => win.webContents.executeJavaScript('({hidden:document.hidden,frame:homeFocusTimeline.frame,detailFrame:pageFocusTimeline.frame})');
   win.hide();

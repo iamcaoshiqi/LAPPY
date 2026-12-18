@@ -1,3 +1,4 @@
+const selectTheme = require('./select-theme.cjs');
 const {_electron} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -38,10 +39,10 @@ fs.writeFileSync(path.join(profile, 'boot.cjs'), `const {app}=require('electron'
         const name=`${size[0]}-${collapsed?'collapsed':'expanded'}`;
         const baseline=await capture(`${name}-initial-dark`);
         for (let pass=0;pass<3;pass++) {
-          await page.locator('.theme-control [data-theme-choice=light]').click();
+          await selectTheme(page, 'light');
           await page.waitForFunction(()=>document.documentElement.dataset.appearance==='light');
           await capture(`${name}-light-${pass}`);
-          await page.locator('.theme-control [data-theme-choice=dark]').click();
+          await selectTheme(page, 'dark');
           await page.waitForFunction(()=>document.documentElement.dataset.appearance==='dark');
           const after=await capture(`${name}-returned-dark-${pass}`);
           const difference=await app.evaluate(({nativeImage},[a,b])=>{
