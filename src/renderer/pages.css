@@ -476,6 +476,10 @@ body:not([data-view="home"]):not([data-view="operator"].detail-visible) .app-she
 @media (max-height:760px) {
   .settings-grid .setting-row { min-height:40px; padding-block:6px; }
 }
+@media (max-height:800px) {
+  [data-platform="darwin"] #settings-view > .page-heading { min-height:0; padding-block:10px 16px; }
+  [data-platform="darwin"] #settings-view > .page-heading h1 { margin-bottom:0; }
+}
 
 /* Focus confirmation uses the same translucent material as the workbench. */
 #focus-end-dialog {

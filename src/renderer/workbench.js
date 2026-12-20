@@ -103,6 +103,17 @@ document.querySelector('#settings-top').addEventListener('change', async event =
 });
 
 const sidebarToggle = document.querySelector('#sidebar-toggle');
+if (window.desktopPet.platform === 'darwin') {
+  const settings = document.createElement('script');
+  settings.src = '../macos/settings.js';
+  document.head.append(settings);
+  document.addEventListener('visibilitychange', () => {
+    // macOS can restore focus to the first button when the panel reopens.
+    if (document.hidden && document.body.dataset.input === 'keyboard') {
+      delete document.body.dataset.input;
+    }
+  });
+}
 function applySidebar(collapsed) {
   document.body.classList.toggle('sidebar-collapsed', collapsed);
   document.querySelector('#settings-sidebar').checked = collapsed;

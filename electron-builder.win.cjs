@@ -3,8 +3,9 @@ const {build} = require('./package.json');
 // Windows release metadata is separate from the existing Mac release process.
 module.exports = {
   ...build,
-  extraMetadata: {version: '0.1.34', description: 'Lappy'},
-  directories: {output: 'dist/windows-0.1.34'},
+  files: [...build.files, '!src/macos/**/*', '!src/renderer/assets/LappyTemplate*.png'],
+  extraMetadata: {version: '0.1.36', description: 'Lappy'},
+  directories: {output: 'dist/windows-0.1.36'},
   win: {
     ...build.win,
     artifactName: 'Lappy-${version}-Setup-${arch}.${ext}',

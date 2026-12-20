@@ -19,10 +19,20 @@ const metadata = JSON.parse(asar.extractFile(archive, 'package.json'));
 assert.equal(metadata.name, 'desktop-lappland', 'preserve existing userData identity');
 assert.equal(metadata.version, expectedVersion);
 
+const macOnly = /^src\/(?:macos\/|renderer\/assets\/LappyTemplate.*\.png$)/;
+for (const file of asar.listPackage(archive)) {
+  const name = file.replaceAll('\\', '/').replace(/^\//, '');
+  assert.ok(!macOnly.test(name), name);
+  if (/^src\/.*\.(js|html)$/.test(name)) {
+    assert.doesNotMatch(asar.extractFile(archive, name).toString(), /menuBarOnly|settings-menu-bar-only|隐藏 Dock 图标|setActivationPolicy/, name);
+  }
+}
+
 let sourceFiles = 0;
 function checkSources(directory) {
   for (const entry of fs.readdirSync(path.join(root, directory), {withFileTypes:true})) {
     const relative = path.join(directory, entry.name);
+    if (macOnly.test(relative.replaceAll(path.sep, '/'))) continue;
     if (entry.isDirectory()) checkSources(relative);
     else {
       assert.equal(hash(asar.extractFile(archive, relative.replaceAll(path.sep, '/'))), hash(fs.readFileSync(path.join(root, relative))), relative);

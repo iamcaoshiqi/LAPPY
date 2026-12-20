@@ -8,6 +8,9 @@ const { createReminderService } = require('./reminder-service');
 const { createReminderWindow } = require('./reminder-window');
 const { managerWindowBounds, managerContentZoom, fitManagerBounds, roundedPetMenuShape } = require('./windows-window');
 
+const isWindows = process.platform === "win32";
+const isMacOS = process.platform === "darwin";
+
 const logDir = process.platform === 'win32'
   ? path.join(app.getPath('userData'), 'logs')
   : path.join(os.homedir(), "Library", "Logs", "Desktop Lappland");
@@ -68,12 +71,14 @@ const reminderService = createReminderService({
 });
 const preferencesPath = path.join(app.getPath("userData"), "appearance.json");
 let hasSavedPreferences = false;
-let appPreferences = { appearance: "system", petAlwaysOnTop: true };
+const macPreferences = isMacOS ? require("./macos/preferences") : null;
+let appPreferences = { appearance: "system", petAlwaysOnTop: true, ...macPreferences?.read() };
 try {
   const saved = JSON.parse(fs.readFileSync(preferencesPath, "utf8"));
   hasSavedPreferences = true;
   if (["system", "light", "dark"].includes(saved.appearance)) appPreferences.appearance = saved.appearance;
   if (typeof saved.petAlwaysOnTop === "boolean") appPreferences.petAlwaysOnTop = saved.petAlwaysOnTop;
+  Object.assign(appPreferences, macPreferences?.read(saved));
 } catch { /* First launch or unreadable preferences: use defaults. */ }
 nativeTheme.themeSource = appPreferences.appearance;
 let petAlwaysOnTop = appPreferences.petAlwaysOnTop;
@@ -95,9 +100,16 @@ function saveAppPreferences(update) {
   const next = { ...appPreferences };
   if (["system", "light", "dark"].includes(update?.appearance)) next.appearance = update.appearance;
   if (typeof update?.petAlwaysOnTop === "boolean") next.petAlwaysOnTop = update.petAlwaysOnTop;
+  if (isMacOS) Object.assign(next, macPreferences.read(update, appPreferences));
   fs.mkdirSync(path.dirname(preferencesPath), { recursive: true });
   fs.writeFileSync(preferencesPath + ".tmp", JSON.stringify(next));
-  fs.renameSync(preferencesPath + ".tmp", preferencesPath);
+  try {
+    macPreferences?.apply(next, appPreferences, createTray, destroyTray);
+    fs.renameSync(preferencesPath + ".tmp", preferencesPath);
+  } catch (error) {
+    macPreferences?.apply(appPreferences, next, createTray, destroyTray);
+    throw error;
+  }
   appPreferences = next;
   hasSavedPreferences = true;
   nativeTheme.themeSource = next.appearance;
@@ -110,9 +122,6 @@ nativeTheme.on("updated", broadcastPreferences);
 let petDragOffset = null;
 let petDragTimer = null;
 let isQuitting = false;
-
-const isWindows = process.platform === "win32";
-const isMacOS = process.platform === "darwin";
 
 const petMenuBounds = {
   width: 268,
@@ -449,6 +458,60 @@ function sendManagerDetailRequest() {
   }
 }
 
+const managerBoundsPath = path.join(app.getPath("userData"), "manager-window.json");
+
+function restoreManagerBounds() {
+  try {
+    const bounds = JSON.parse(fs.readFileSync(managerBoundsPath, "utf8"));
+    const { x, y, width, height } = bounds;
+    if ([x, y, width, height].every(n => Number.isInteger(n) && Math.abs(n) < 2 ** 31)
+        && width > 0 && height > 0) {
+      return fitManagerBounds(bounds, screen.getDisplayMatching(bounds).workArea);
+    }
+  } catch (error) {
+    if (error.code !== "ENOENT") writeLog("manager:restore-error", error.message);
+  }
+  const display = isWindows
+    ? screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+    : screen.getPrimaryDisplay();
+  return managerWindowBounds(display.workArea);
+}
+
+function rememberManagerBounds(window, fitToDisplay) {
+  let displayId = isMacOS ? screen.getDisplayMatching(window.getBounds()).id : null;
+  let timer;
+  function save() {
+    clearTimeout(timer);
+    try {
+      const bounds = window.getNormalBounds();
+      fs.writeFileSync(managerBoundsPath + ".tmp", JSON.stringify(bounds));
+      fs.renameSync(managerBoundsPath + ".tmp", managerBoundsPath);
+    } catch (error) {
+      writeLog("manager:save-error", error.message);
+    }
+  }
+  function scheduleSave() {
+    clearTimeout(timer);
+    if (isWindows) {
+      timer = setTimeout(save, 400);
+      return;
+    }
+    // On macOS 'moved' fires continuously. Let the drag cross the display edge.
+    timer = setTimeout(() => {
+      const display = screen.getDisplayMatching(window.getBounds());
+      if (display.id !== displayId) {
+        displayId = display.id;
+        fitToDisplay();
+      }
+      save();
+    }, 400);
+  }
+  window.on("move", scheduleSave);
+  window.on("resize", scheduleSave);
+  window.on("close", save);
+  window.once("closed", () => clearTimeout(timer));
+}
+
 function createManagerWindow() {
   writeLog("manager:create");
   managerWindow = new BrowserWindow({
@@ -458,18 +521,16 @@ function createManagerWindow() {
     minHeight: 740,
     title: "Lappy",
     backgroundColor: "#f4f4f4",
-    ...(isWindows ? {
-      ...managerWindowBounds(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea),
-      icon: getAppIconPath()
-    } : {}),
+    ...(isWindows || isMacOS ? restoreManagerBounds() : {}),
+    ...(isWindows ? {icon: getAppIconPath()} : {}),
     webPreferences: {
       preload: path.join(__dirname, "preload.js")
     }
   });
 
-  if (isWindows) {
+  if (isWindows || isMacOS) {
     const window = managerWindow;
-    window.setMenu(null);
+    if (isWindows) window.setMenu(null);
     const fitContent = () => {
       const [width, height] = window.getContentSize();
       if (width > 0 && height > 0) window.webContents.setZoomFactor(managerContentZoom(width, height));
@@ -486,7 +547,8 @@ function createManagerWindow() {
       fitContent();
     };
     window.on('resize', fitContent);
-    window.on('moved', fitToDisplay);
+    if (isWindows) window.on('moved', fitToDisplay);
+    rememberManagerBounds(window, fitToDisplay);
     window.on('show', fitToDisplay);
     window.on('restore', fitToDisplay);
     window.on('unmaximize', fitToDisplay);
@@ -501,7 +563,7 @@ function createManagerWindow() {
   }
 
   managerWindow.on("close", (event) => {
-    if (isWindows && !isQuitting) {
+    if (tray && !isQuitting) {
       writeLog("manager:hide-to-tray");
       event.preventDefault();
       managerWindow.hide();
@@ -543,24 +605,23 @@ function showManagerWindow() {
   });
 }
 
-function quitApp() {
-  isQuitting = true;
+function destroyTray() {
   if (tray) {
     tray.destroy();
     tray = null;
   }
+}
+
+function quitApp() {
+  isQuitting = true;
+  destroyTray();
   app.quit();
 }
 
-function createWindowsTray() {
-  if (!isWindows || tray) {
-    return;
-  }
+function createTray() {
+  if (tray) return;
 
-  tray = new Tray(getAppIconPath());
-  tray.setToolTip("Lappy");
-  tray.on('double-click', showManagerWindow);
-  tray.setContextMenu(Menu.buildFromTemplate([
+  const menu = Menu.buildFromTemplate([
     {
       label: "打开主面板",
       click: showManagerWindow
@@ -569,7 +630,16 @@ function createWindowsTray() {
       label: "退出",
       click: quitApp
     }
-  ]));
+  ]);
+
+  if (isMacOS) {
+    tray = macPreferences.createMenuBarItem(menu, showManagerWindow);
+  } else {
+    tray = new Tray(getAppIconPath());
+    tray.on("double-click", showManagerWindow);
+    tray.setContextMenu(menu);
+  }
+  tray.setToolTip("Lappy");
 }
 
 function createPetWindow(operatorId = selectedOperatorId, actionId = selectedActionId) {
@@ -655,7 +725,17 @@ app.whenReady().then(() => {
   });
   reminderCheckTimer = setInterval(() => reminderService.check(), 1000);
   reminderService.check();
-  createWindowsTray();
+  if (isWindows) createTray();
+  if (isMacOS) {
+    const defaults = macPreferences.read();
+    try {
+      macPreferences.apply(appPreferences, defaults, createTray, destroyTray);
+    } catch (error) {
+      writeLog("tray:create-error", error.message);
+      macPreferences.apply(defaults, appPreferences, createTray, destroyTray);
+      Object.assign(appPreferences, defaults);
+    }
+  }
   showManagerWindow();
   app.on("activate", showManagerWindow);
 });
