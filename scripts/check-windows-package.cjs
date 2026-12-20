@@ -32,6 +32,7 @@ let sourceFiles = 0;
 function checkSources(directory) {
   for (const entry of fs.readdirSync(path.join(root, directory), {withFileTypes:true})) {
     const relative = path.join(directory, entry.name);
+    if (entry.name === ".DS_Store") continue;
     if (macOnly.test(relative.replaceAll(path.sep, '/'))) continue;
     if (entry.isDirectory()) checkSources(relative);
     else {
