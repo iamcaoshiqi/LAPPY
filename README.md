@@ -2,7 +2,7 @@
 
 Lappy 是一款基于《明日方舟》游戏角色的主题桌面陪伴应用，提供干员与时装选择、日程提醒和专注计时功能。
 
-**[下载 Windows 版（x64）](https://github.com/iamcaoshiqi/LAPPY/releases/download/v0.1.36/Lappy-0.1.36-Setup-x64.exe)** · **[下载 Mac 版（Apple 芯片）](https://github.com/iamcaoshiqi/LAPPY/releases/download/v0.1.36/Lappy-0.1.36-arm64.dmg)** · [更新记录](https://github.com/iamcaoshiqi/LAPPY/releases) · [反馈问题](https://github.com/iamcaoshiqi/LAPPY/issues)
+**[下载 Windows 版（x64）](https://github.com/iamcaoshiqi/LAPPY/releases/download/win-v0.1.37/Lappy-0.1.37-Setup-x64.exe)** · **[下载 Mac 版（Apple 芯片）](https://github.com/iamcaoshiqi/LAPPY/releases/download/v0.1.36/Lappy-0.1.36-arm64.dmg)** · [更新记录](https://github.com/iamcaoshiqi/LAPPY/releases) · [反馈问题](https://github.com/iamcaoshiqi/LAPPY/issues)
 
 ![Lappy 首页](docs/images/home.png)
 
@@ -10,7 +10,7 @@ Lappy 是一款基于《明日方舟》游戏角色的主题桌面陪伴应用�
 
 ### Windows（x64）
 
-下载 [Lappy 0.1.36 安装包](https://github.com/iamcaoshiqi/LAPPY/releases/download/v0.1.36/Lappy-0.1.36-Setup-x64.exe)，双击运行并按提示安装。更新前请先从系统托盘退出 Lappy。
+下载 [Lappy 0.1.37 安装包](https://github.com/iamcaoshiqi/LAPPY/releases/download/win-v0.1.37/Lappy-0.1.37-Setup-x64.exe)，双击运行并按提示安装。更新前请先从系统托盘退出 Lappy。
 * 此版本尚未添加签名，Windows 可能会显示「未知发布者」。首次运行时可能因加载客户端资源存在些许卡顿。
 
 ### macOS（Apple 芯片）
@@ -21,7 +21,7 @@ Lappy 是一款基于《明日方舟》游戏角色的主题桌面陪伴应用�
 2. 双击 DMG，将 `Lappy.app` 拖入「应用程序」。
 3. 从「应用程序」打开 Lappy；首次启动时确认 macOS 的打开提示。
 
-更新前请先退出旧版本，再用新版本替换。两个平台的 SHA-256 校验文件均可在 [0.1.36 发布页](https://github.com/iamcaoshiqi/LAPPY/releases/tag/v0.1.36) 下载。
+更新前请先退出旧版本，再用新版本替换。SHA-256 校验文件可在 [Windows 0.1.37 发布页](https://github.com/iamcaoshiqi/LAPPY/releases/tag/win-v0.1.37) 和 [Mac 0.1.36 发布页](https://github.com/iamcaoshiqi/LAPPY/releases/tag/v0.1.36) 下载。
 
 ## 可以做什么
 

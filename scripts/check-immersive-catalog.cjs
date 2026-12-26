@@ -5,6 +5,7 @@ const path = require('node:path');
 const os = require('node:os');
 const assert = require('node:assert/strict');
 const root = path.resolve(__dirname,'..');
+const catalogSize = require('../src/data/operator-catalog.json').entries.length;
 const profile = fs.mkdtempSync(path.join(os.tmpdir(),'lappy-gallery-'));
 const output = process.env.LAPPY_TEST_OUTPUT || path.join(root,'output/playwright/immersive-gallery');
 fs.mkdirSync(output,{recursive:true});
@@ -16,7 +17,7 @@ fs.writeFileSync(bootstrap,`const {app}=require('electron');require('os').homedi
   const page=await app.firstWindow();const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.waitForSelector('.home-portrait');
   await page.locator('.nav-item[data-view="operator"]').click();
-  assert.equal(await page.locator('.operator-card').count(),require('../src/data/operator-catalog.json').entries.length);
+  assert.equal(await page.locator('.operator-card').count(),catalogSize);
   assert.equal(await page.locator('#large-list-mode').innerText(),'卡片');
   for(const [width,height] of [[1020,708],[1487,1018]]) {
    await app.evaluate(({BrowserWindow},size)=>BrowserWindow.getAllWindows().find(win=>win.getTitle()==='Lappy').setContentSize(...size),[width,height]);
@@ -100,11 +101,11 @@ fs.writeFileSync(bootstrap,`const {app}=require('electron');require('os').homedi
   assert.equal(await page.locator('.operator-card').count(),1);
   await page.locator('#operator-search').fill('不存在的干员');
   await page.locator('.empty-state button').click();
-  assert.equal(await page.locator('.operator-card').count(),27);
+  assert.equal(await page.locator('.operator-card').count(),catalogSize);
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Lappy').setContentSize(1020,708));
   await page.waitForTimeout(220);
   const grid=page.locator('#operator-grid');
-  assert.ok(await grid.evaluate(el=>el.scrollHeight===el.clientHeight && el.scrollWidth===el.clientWidth),'all 27 avatars fit at default size');
+  assert.ok(await grid.evaluate(el=>el.scrollHeight===el.clientHeight && el.scrollWidth===el.clientWidth),'all avatars fit at default size');
   await page.screenshot({path:path.join(output,'honeycomb-default.png')});
   await page.evaluate(()=>{
    operators.push(...operators.map(op=>({...op,id:op.id+'-extra'})));
@@ -119,7 +120,7 @@ fs.writeFileSync(bootstrap,`const {app}=require('electron');require('os').homedi
   await page.mouse.up();
   assert.ok(await grid.evaluate(el=>el.scrollTop)>start);
   assert.equal(await page.locator('#operator-detail-page').isVisible(),false);
-  await page.evaluate(()=>{operators.splice(27);renderOperatorGrid();});
+  await page.evaluate(size=>{operators.splice(size);renderOperatorGrid();},catalogSize);
   await page.locator('#large-list-mode').click();
   const card=page.locator('.operator-card[data-operator-id="lappland"]');
   await card.focus();

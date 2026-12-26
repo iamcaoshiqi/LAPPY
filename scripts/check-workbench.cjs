@@ -40,6 +40,19 @@ try {
  await checkTheme('跟随系统');
  assert.equal(await capsule.locator('.theme-corona').evaluate(el=>getComputedStyle(el).opacity),'1');
  assert.equal(await capsule.locator('.theme-glint').evaluate(el=>getComputedStyle(el).opacity),'0');
+ // Let Electron override prefers-color-scheme while a manual theme is active.
+ await page.emulateMedia({colorScheme:null,reducedMotion:'no-preference'});
+ const systemTheme = (await page.evaluate(()=>window.desktopPet.getPreferences())).resolvedAppearance;
+ const opposite = systemTheme==='dark' ? 'light' : 'dark';
+ for (const [choice, palette] of [[opposite,opposite],['system',systemTheme]]) {
+  await capsule.locator(`[data-theme-choice="${choice}"]`).click();
+  await page.waitForFunction(expected=>document.documentElement.dataset.appearance===expected &&
+    document.getAnimations().some(a=>a.animationName==='daylight-spread'),palette,{timeout:2500});
+  await page.evaluate(()=>document.activeViewTransition?.finished);
+ }
+ await selectTheme(page, systemTheme);
+ await selectTheme(page, 'system');
+ assert.equal(await page.locator('html').getAttribute('data-appearance'),systemTheme);
  await selectTheme(page, 'light');
  await checkTheme('临光');
  assert.equal(await page.locator('.appearance-options [aria-pressed=true]').textContent(),'临光');

@@ -33,7 +33,7 @@ function createReminderWindow({getPetWindow, fallbackPetBodyBounds, getAlwaysOnT
   function refreshPetBounds() {
     const pet = trackedPet;
     if (!pet || pet.isDestroyed() || pet.webContents.isLoading()) return;
-    pet.webContents.executeJavaScript('getPetBodyBounds()').then(bounds => {
+    pet.webContents.executeJavaScript('getPetVisibleBounds()').then(bounds => {
       if (getPetWindow() !== pet || pet.isDestroyed()) return;
       petBody = bounds;
       position();

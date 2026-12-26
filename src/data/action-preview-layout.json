@@ -916,5 +916,175 @@
       "width": 533,
       "height": 459
     }
+  },
+  "hellagur": {
+    "relax": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 283,
+      "top": 329,
+      "width": 407,
+      "height": 456
+    },
+    "sit": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 279,
+      "top": 451,
+      "width": 430,
+      "height": 428
+    },
+    "sleep": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 220,
+      "top": 580,
+      "width": 475,
+      "height": 221
+    },
+    "interact": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 194,
+      "top": 332,
+      "width": 495,
+      "height": 462
+    }
+  },
+  "tragodia": {
+    "relax": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 316,
+      "top": 359,
+      "width": 305,
+      "height": 428
+    },
+    "sit": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 326,
+      "top": 460,
+      "width": 311,
+      "height": 441
+    },
+    "sleep": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 272,
+      "top": 466,
+      "width": 409,
+      "height": 331
+    },
+    "interact": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 325,
+      "top": 359,
+      "width": 314,
+      "height": 428
+    }
+  },
+  "eyjafjalla": {
+    "relax": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 325,
+      "top": 386,
+      "width": 289,
+      "height": 400
+    },
+    "sit": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 355,
+      "top": 511,
+      "width": 247,
+      "height": 389
+    },
+    "sleep": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 264,
+      "top": 605,
+      "width": 402,
+      "height": 199
+    },
+    "interact": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 246,
+      "top": 386,
+      "width": 397,
+      "height": 402
+    }
+  },
+  "saria": {
+    "relax": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 349,
+      "top": 393,
+      "width": 260,
+      "height": 392
+    },
+    "sit": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 357,
+      "top": 545,
+      "width": 256,
+      "height": 380
+    },
+    "sleep": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 268,
+      "top": 601,
+      "width": 437,
+      "height": 198
+    },
+    "interact": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 298,
+      "top": 390,
+      "width": 319,
+      "height": 395
+    }
+  },
+  "amiya_skin_rry": {
+    "relax": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 322,
+      "top": 324,
+      "width": 332,
+      "height": 463
+    },
+    "sit": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 327,
+      "top": 447,
+      "width": 324,
+      "height": 470
+    },
+    "sleep": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 198,
+      "top": 618,
+      "width": 538,
+      "height": 192
+    },
+    "interact": {
+      "videoWidth": 1000,
+      "videoHeight": 1000,
+      "left": 294,
+      "top": 323,
+      "width": 358,
+      "height": 472
+    }
   }
 }

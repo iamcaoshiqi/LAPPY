@@ -1,0 +1,129 @@
+.nav-defs { position: absolute; pointer-events: none; }
+.nav-icon {
+  --glass-tint: 60%;
+  --reveal-delay: 48ms;
+  --lift-delay: calc(var(--reveal-delay) + 65ms);
+  --spring: cubic-bezier(.2,1.55,.38,1);
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  pointer-events: none;
+}
+.nav-gear { display: grid; place-items: center; }
+.nav-gear svg { width: 21px; height: 21px; }
+.nav-icon :where(.neutral, .nav-glass, .case, .watch svg, .lid) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+/* Keep the outline independent of the watch lid's 3D compositing layer. */
+.nav-icon .neutral, .nav-glass {
+  transform: scale(.777);
+  transition: transform 255ms var(--ease-out) 80ms, clip-path 155ms ease-out 110ms, opacity 110ms ease-out 125ms;
+}
+.nav-icon .neutral {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.65;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  clip-path: inset(-15%);
+}
+.nav-icon .detail { stroke-width: 2.05; }
+.nav-glass {
+  clip-path: inset(102% -65% -30%);
+  opacity: 0;
+  filter: drop-shadow(0 1.5px 1.3px #36253618);
+}
+.nav-glass .tinted { fill-opacity: var(--glass-tint); stroke-opacity: .53; stroke-linejoin: round; stroke-width: 1.95; }
+.nav-glass .polish { fill: url(#frost-light); stroke: url(#frost-rim); stroke-width: 1.28; stroke-linejoin: round; }
+.nav-glass .gleam { stroke: white; stroke-linecap: round; stroke-width: 1.48; fill: none; opacity: .86; }
+@keyframes nav-reflect {
+  from { opacity: .54; }
+  45% { opacity: 1; }
+  to { opacity: .81; }
+}
+
+/* Return transitions start at the current pose, even on a quick pointer exit. */
+.nav-glass .motion {
+  transform-origin: 20px 24px;
+  transition: transform 215ms var(--ease-out), opacity 125ms ease;
+}
+.nav-glass .resident { transform: translateY(15px) scale(.63); transform-origin: 20px 17px; --lag: 62ms; }
+.nav-glass .roof { transform-origin: 20px 15px; transition-delay: 40ms; }
+.nav-glass .love { opacity: 0; transform-origin: 33px 7px; transform: translate(-5px,6px) scale(.45); --lag: 155ms; }
+
+.nav-glass .flap { transform-origin: 20px 36px; }
+.nav-glass .photo { filter: drop-shadow(0 1px 1px #22244338); transform-origin: 20px 30px; }
+.nav-glass .left { transform: translate(-3px,1px) rotate(-7deg) scale(.91); --lag: 45ms; }
+.nav-glass .right { transform: translate(3px,1px) rotate(7deg) scale(.91); --lag: 85ms; }
+.nav-glass .middle { transform: translateY(-1px) scale(.9); --lag: 10ms; }
+
+.nav-glass .dome { transform-origin: 20px 6px; }
+.nav-glass .alert { transform-origin: 20px 16px; transform: translateY(7px) scale(.3); opacity: 0; --lag: 62ms; }
+.nav-glass .ring { transform: translateX(6px) scale(.66); opacity: 0; --lag: 50ms; }
+
+.nav-glass .case { transition: transform 240ms var(--ease-out); }
+.nav-glass .lid {
+  inset: 20% auto auto 12.5%;
+  width: 75%;
+  height: 75%;
+  transform-style: preserve-3d;
+  transform-origin: 0 50%;
+  transform: perspective(500px) rotateY(0deg);
+  transition: transform 260ms cubic-bezier(.3,.05,.28,1);
+}
+.nav-glass .lid svg { backface-visibility: hidden; }
+.nav-glass .lid .inside { transform: rotateY(180deg); }
+.nav-glass .hand { transform-origin: 20px 23px; transform: rotate(-190deg); --lag: 125ms; }
+.nav-glass .glint { transform-origin: 32px 6px; transform: translate(-5px,7px) scale(.12); opacity: 0; --lag: 205ms; }
+
+/* Reveal the glass from the bottom, then lift the individual layers. */
+.nav-item:active .nav-icon { scale: .95; }
+body:not([data-input="keyboard"]) .nav-item:hover,
+body[data-input="keyboard"] .nav-item:focus-visible {
+  z-index: 1;
+
+  .neutral, .nav-glass { transform: scale(1); }
+  .neutral {
+    clip-path: inset(-15% -15% 103%);
+    opacity: 0;
+    transition: transform 225ms var(--ease-out), clip-path 118ms ease-out, opacity 120ms ease-in;
+    transition-delay: var(--reveal-delay);
+  }
+  .nav-glass {
+    clip-path: inset(-90% -65% -30%);
+    opacity: 1;
+    transition: transform 225ms var(--ease-out), clip-path 170ms ease-out, opacity 65ms ease-out;
+    transition-delay: var(--reveal-delay);
+  }
+  .polish { opacity: .81; animation: nav-reflect 540ms ease-out var(--reveal-delay) backwards; }
+  .motion {
+    transition: transform 390ms var(--spring), opacity 95ms ease;
+    transition-delay: calc(var(--lift-delay) + var(--lag, 0ms));
+  }
+  .resident { transform: none; }
+  .roof { transform: translate(-1px,-25px) rotate(-6deg); transition-timing-function: cubic-bezier(.21,1.26,.37,1); }
+  .love { opacity: 1; transform: translate(6px,-4px) rotate(14deg) scale(1.12); }
+
+  .flap { transform: scale(1.05,.69) skewX(-3deg); }
+  .left { transform: translate(-11px,-7px) rotate(-26deg); }
+  .right { transform: translate(11px,-7px) rotate(26deg); }
+  .middle { transform: translateY(-11px) scale(1.06); }
+
+  .dome { transform: rotate(-17deg); transition-timing-function: cubic-bezier(.28,1.85,.39,1); }
+  .clapper { transform: translateX(3.5px); }
+  .alert { transform: translate(12px,-12px) rotate(13deg); opacity: 1; }
+  .ring { transform: translate(-3px,-2px) rotate(-8deg); opacity: 1; }
+
+  .case { transform: translateX(22%) scale(.93); transition: transform 390ms cubic-bezier(.22,1.12,.3,1) var(--lift-delay); }
+  .lid {
+    transform: perspective(500px) rotateY(-126deg);
+    transition: transform 488ms cubic-bezier(.28,1.12,.34,1) calc(var(--lift-delay) + 25ms);
+  }
+  .hand { transform: rotate(55deg); transition-timing-function: cubic-bezier(.4,.1,.26,1.13); }
+  .glint { transform: translate(2px,-2px); opacity: 1; }
+}

@@ -5,7 +5,9 @@
   "author": "caoshiqi",
   "main": "src/main.js",
   "scripts": {
+    "predev": "node scripts/build-pet-glass.cjs",
     "dev": "electron .",
+    "prestart": "node scripts/build-pet-glass.cjs",
     "start": "electron .",
     "dist": "electron-builder --mac dmg",
     "dist:win": "electron-builder --config electron-builder.win.cjs --win nsis --x64 --publish never",
@@ -55,17 +57,22 @@
       "资源/kichisei_skin_hmqj/**/*",
       "资源/kaltsit_esperanta/**/*",
       "资源/mokoto_yuki/**/*",
-      "资源/aphrissa/**/*"
+      "资源/aphrissa/**/*",
+      "资源/hellagur/**/*",
+      "资源/tragodia/**/*",
+      "资源/eyjafjalla/**/*",
+      "资源/saria/**/*",
+      "资源/amiya_skin_rry/**/*"
     ],
     "mac": {
       "forceCodeSigning": true,
-      "artifactName": "Lappy-0.1.36-${arch}.${ext}",
+      "artifactName": "Lappy-0.1.37-${arch}.${ext}",
       "target": [
         "dmg"
       ],
       "identity": "Ruizhi Cao (HB5RGH3NMR)",
-      "bundleVersion": "0.1.36",
-      "bundleShortVersion": "0.1.36",
+      "bundleVersion": "0.1.37",
+      "bundleShortVersion": "0.1.37",
       "notarize": true,
       "signIgnore": [
         ".*/Contents/Resources/app\\.asar$",

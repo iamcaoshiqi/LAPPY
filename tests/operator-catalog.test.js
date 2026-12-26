@@ -8,9 +8,10 @@ test('Notion catalog maps each identity to its own bundled assets', () => {
   const { buildOperatorCatalog } = require('../src/operator-catalog');
   const root = path.join(__dirname, '..', '资源');
   const operators = buildOperatorCatalog(root);
-  assert.equal(operators.length, 27);
+  assert.equal(operators.length, snapshot.entries.length);
   assert.equal(new Set(operators.map(op => op.id)).size, operators.length);
-  assert.equal(operators.filter(op => op.skin !== 'default').length, 4);
+  assert.deepEqual(operators.filter(op => op.skin !== 'default').map(op => op.id),
+    ['lappland_skin_ezdy', 'splappland_skin_wxdqb', 'amiya_skin_hydz', 'kichisei_skin_hmqj', 'amiya_skin_rry']);
   for (const row of snapshot.entries) {
     const op = operators.find(item => item.id === row.id);
     assert.equal(op.avatarTitle, row.name);
@@ -38,15 +39,15 @@ test('Notion catalog maps each identity to its own bundled assets', () => {
 test('every supplied identity uses its profession from the resource list', () => {
   const { buildOperatorCatalog } = require('../src/operator-catalog');
   const operators = buildOperatorCatalog(path.join(__dirname, '..', '资源'));
-  // Notion Type values including the 2026-12-12 additions; default Amiya corrected by the user on 2026-12-05.
+  // Outfits can have a different profession from the default operator.
   const expected = {
     先锋: ['spsilverash'],
-    近卫: ['clementia', 'lappland', 'lappland_skin_ezdy', 'silverash', 'skadi', 'talulah', 'zuole'],
+    近卫: ['clementia', 'hellagur', 'lappland', 'lappland_skin_ezdy', 'silverash', 'skadi', 'talulah', 'zuole'],
     狙击: ['kichisei', 'kichisei_skin_hmqj', 'wisadel'],
-    重装: ['shu', 'ulpianus', 'yu'],
+    重装: ['saria', 'shu', 'ulpianus', 'yu'],
     医疗: ['amiya_skin_hydz', 'kaltsit_esperanta', 'ptilopsis'],
-    辅助: ['angelina', 'deepcolor', 'spskadi'],
-    术士: ['amiya', 'aphrissa', 'splappland', 'splappland_skin_wxdqb'],
+    辅助: ['angelina', 'deepcolor', 'spskadi', 'tragodia'],
+    术士: ['amiya', 'amiya_skin_rry', 'aphrissa', 'eyjafjalla', 'splappland', 'splappland_skin_wxdqb'],
     特种: ['mokoto_yuki', 'spangelina', 'wang']
   };
   const actual = {};

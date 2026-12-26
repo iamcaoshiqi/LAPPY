@@ -1,4 +1,5 @@
 const petVideo = document.querySelector("#pet-video");
+const petFocus = document.querySelector('#pet-focus');
 const params = new URLSearchParams(window.location.search);
 
 let operators = [];
@@ -202,10 +203,12 @@ window.desktopPet.onPetSelection((selection) => {
   }
 });
 
-petVideo.addEventListener('loadeddata', () => window.desktopPet.reportPetBounds(getPetBodyBounds()));
+petVideo.addEventListener('loadeddata', () => layoutPetFocus());
+window.addEventListener('resize', () => layoutPetFocus());
 
 window.addEventListener("contextmenu", async (event) => {
   event.preventDefault();
+  if (petFocus.contains(event.target)) return;
   const bounds = getPetBodyBounds();
   if (isDragging) window.desktopPet.endPetDrag(dragPetBodyBounds || bounds);
   isDragging = false;
@@ -217,7 +220,7 @@ window.addEventListener("contextmenu", async (event) => {
 });
 
 window.addEventListener("mousedown", (event) => {
-  if (event.button !== 0) {
+  if (event.button !== 0 || petFocus.contains(event.target)) {
     return;
   }
   isDragging = true;
@@ -225,7 +228,7 @@ window.addEventListener("mousedown", (event) => {
     x: event.screenX,
     y: event.screenY
   };
-  dragPetBodyBounds = getPetBodyBounds();
+  dragPetBodyBounds = getPetVisibleBounds();
   dragMoved = false;
   window.desktopPet.hidePetMenu();
   window.desktopPet.startPetDrag({
@@ -243,7 +246,7 @@ window.addEventListener("mousemove", (event) => {
       dragPetBodyBounds = null;
       dragMoved = false;
     }
-    setMouseIgnored(!isOpaquePetPixel(event));
+    setMouseIgnored(!petFocus.contains(event.target) && !isOpaquePetPixel(event));
     return;
   }
 

@@ -63,18 +63,38 @@ async function chooseAppearance(next) {
   applyAppearance();
   const save = window.desktopPet.setPreferences({appearance});
   pendingAppearanceSave = save;
-  try { await save; }
+  try {
+    const preferences = await save;
+    if (pendingAppearanceSave === save && next === 'system') {
+      document.documentElement.dataset.appearance = preferences.resolvedAppearance;
+    }
+  }
   catch { if (pendingAppearanceSave === save) workbenchFeedback('外观偏好保存失败，请重试。'); }
   finally { if (pendingAppearanceSave === save) pendingAppearanceSave = null; }
 }
 document.querySelectorAll('[data-theme-choice]').forEach(button => button.addEventListener('click', event => {
   const next = button.dataset.themeChoice;
   if (next === appearance) return;
-  const palette = resolvedAppearance(next);
+  const current = document.documentElement.dataset.appearance;
   const reveal = event.detail && themeControl.contains(button) && document.startViewTransition &&
-    matchMedia('(prefers-reduced-motion: no-preference)').matches && palette !== resolvedAppearance(appearance);
+    matchMedia('(prefers-reduced-motion: no-preference)').matches && next !== current;
   if (reveal) {
-    document.startViewTransition({types:['daylight', 'to-' + palette], update:() => { chooseAppearance(next); }});
+    const transition = document.startViewTransition({
+      types:['daylight'],
+      update:async () => {
+        // Electron overrides prefers-color-scheme until the manual theme is cleared.
+        const save = chooseAppearance(next);
+        if (next === 'system') await save;
+        const palette = document.documentElement.dataset.appearance;
+        if (palette === current) {
+          // Skipping a same-color transition rejects ready by design.
+          transition.ready.catch(() => {});
+          transition.skipTransition();
+          return;
+        }
+        transition.types.add('to-' + palette);
+      }
+    });
   } else {
     chooseAppearance(next);
   }
@@ -103,6 +123,9 @@ document.querySelector('#settings-top').addEventListener('change', async event =
 });
 
 const sidebarToggle = document.querySelector('#sidebar-toggle');
+document.querySelector('#main-navigation').addEventListener('pointermove', () => {
+  if (document.body.dataset.input === 'keyboard') document.body.dataset.input = 'pointer';
+});
 if (window.desktopPet.platform === 'darwin') {
   const settings = document.createElement('script');
   settings.src = '../macos/settings.js';
@@ -304,14 +327,27 @@ homeReducedMotion.addEventListener('change', () => {
 let applyingPetId = null;
 function syncHomePetState(previewId, appliedId) {
   const buttons = [...document.querySelectorAll('.home-portrait')];
+  const previous = buttons.find(button => button.hasAttribute('aria-current'));
   const current = buttons.find(button => button.dataset.operatorId === appliedId && button.getAttribute('aria-checked') === 'true')
     || buttons.find(button => button.dataset.operatorId === appliedId);
+  // Measure the names before switching, including the height difference for skins.
+  if (previous && previous !== current) {
+    previous.classList.remove('pet-confirmed', 'pet-switched');
+    if (current && document.body.dataset.view === 'home' && !homeReducedMotion.matches) {
+      const from = previous.querySelector('.home-portrait-label').getBoundingClientRect();
+      const to = current.querySelector('.home-portrait-label').getBoundingClientRect();
+      const dx = from.x + from.width / 2 - to.x - to.width / 2;
+      current.style.setProperty('--pet-start', `${dx}px ${from.y - to.y}px`);
+      current.classList.add('pet-confirmed', 'pet-switched');
+    }
+  }
   for (const button of buttons) {
-    button.querySelector('.home-avatar-check').hidden = button !== current;
     if (button === current) button.setAttribute('aria-current', 'true');
     else button.removeAttribute('aria-current');
     button.setAttribute('aria-label', button.dataset.label + (button === current ? '，当前桌宠' : ''));
   }
+  // Rebuilding the strip to preview another operator should not replay the blink.
+  if (current && appliedId === applyingPetId) current.classList.add('pet-confirmed');
   const apply = document.querySelector('#home-show-pet');
   const applied = previewId && previewId === appliedId;
   apply.disabled = !previewId || applied || !!applyingPetId;
@@ -350,9 +386,8 @@ function renderWorkbench() {
   portraits.replaceChildren();
   localStorage.setItem(homeQuickChoicesKey, JSON.stringify(homeQuickChoices));
   const choices = homeQuickChoices.slots.map(id => operators.find(item => item.id === id));
-  // The diamond takes one extra character of space, whichever slot is active.
   const labelUnits = choices.reduce((sum, item) =>
-    sum + Math.max(getAvatarTitle(item).length, item.avatarSubtitle?.length || 0), 1);
+    sum + Math.max(getAvatarTitle(item).length, item.avatarSubtitle?.length || 0), 0);
   portraits.style.setProperty('--label-units', labelUnits);
   for (const [index, item] of choices.entries()) {
     const selected = index === homeQuickChoices.activeSlot;
@@ -363,14 +398,14 @@ function renderWorkbench() {
     button.setAttribute('aria-checked', String(selected));
     button.dataset.label = [getAvatarTitle(item), item.avatarSubtitle].filter(Boolean).join(' · ');
     button.tabIndex = selected ? 0 : -1;
-    const check = document.createElement('span');
-    check.className = 'home-avatar-check';
-    check.setAttribute('aria-hidden', 'true');
-    check.innerHTML = '<svg viewBox="0 0 16 16" fill="none"><path d="m3 8 3 3 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     const label = document.createElement('span');
     label.className = 'home-portrait-label';
-    label.textContent = getAvatarTitle(item);
-    button.append(check, label);
+    label.innerHTML = `<svg class="home-pet-ears" aria-hidden="true" viewBox="0 0 20 20" fill="currentColor">
+      <path d="M2 9 2.6 2.9Q2.7 1.5 4 2.5L7.9 5.4Q10 4.9 12.1 5.4L16 2.5Q17.3 1.5 17.4 2.9L18 9C20 15 15 18 10 18S0 15 2 9Z"/>
+      <g fill="var(--wb-bg)"><rect x="5.6" y="9" width="2" height="4" rx="1"/><rect x="12.4" y="9" width="2" height="4" rx="1"/></g>
+    </svg>`;
+    label.append(getAvatarTitle(item));
+    button.append(label);
     if (item.avatarSubtitle) {
       const skin = document.createElement('small');
       skin.className = 'home-portrait-skin';
@@ -655,10 +690,6 @@ const focusScale = document.querySelector('.focus-scale');
 const scaleMarks = focusScale.querySelector('.focus-scale-marks');
 const focusClock = document.querySelector('#focus-clock');
 
-function formatFocusClock(seconds) {
-  return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
-}
-
 // Select 15–60 minutes before starting. A collapsed session counts down to zero.
 function renderFocusScale(remaining, preview = homeDuration.matches(':active')) {
   const active = ['running','paused'].includes(focusTimer.status);
@@ -805,13 +836,16 @@ for (const name of ['pointermove','focusin','focusout','visibilitychange','keydo
 
 function saveFocus() {
   localStorage.setItem('desktop-lappland:focus', JSON.stringify({ timer: focusTimer, totals: focusTotals, goal: focusGoal }));
+  window.desktopPet.publishFocus(focusTimer);
 }
 function creditFocus(seconds) {
   const day = formatDateValue(new Date());
   focusTotals = { [day]: (Number(focusTotals[day]) || 0) + seconds };
   saveFocus();
 }
+let focusTick;
 function renderFocus() {
+  clearTimeout(focusTick);
   const completed = focusTimer.finish();
   if (completed) {
     if (endDialog.open) endDialog.close('finished');
@@ -842,9 +876,9 @@ function renderFocus() {
   renderFocusPage();
   document.querySelector('#home-focus-goal').textContent = focusGoal;
   document.querySelector('#focus-total').textContent = ((Number(focusTotals[formatDateValue(new Date())]) || 0) / 3600).toFixed(1).replace(/\.0$/, '');
+  focusTick = setTimeout(renderFocus, focusTimer.nextTick());
 }
-startFocus.addEventListener('click', event => {
-  if (event.detail && suppressFocusClick) return;
+function toggleFocus() {
   // A stale pause click after wake must not start another session.
   if (focusTimer.status === 'running' && focusTimer.remaining() === 0) {
     renderFocus();
@@ -858,7 +892,7 @@ startFocus.addEventListener('click', event => {
   }
   saveFocus();
   renderFocus();
-});
+}
 dailyFocus.addEventListener('click', () => setActiveView('focus'));
 const endDialog = document.querySelector('#focus-end-dialog');
 const endHandle = document.querySelector('#focus-end-handle');
@@ -930,51 +964,25 @@ endDialog.addEventListener('close', () => {
   if (endDialog.returnValue === 'end') endFocusSession();
 });
 
-// A held or canceled pointer must not trigger the following click on the reset button.
-const holdDuration = 900;
-let focusHold = null;
-let suppressFocusClick = false;
-function cancelFocusHold() {
-  if (!focusHold) return;
-  clearTimeout(focusHold.timeout);
-  focusHold = null;
-  startFocus.classList.remove('holding');
-}
-startFocus.style.setProperty('--hold-duration', `${holdDuration}ms`);
-startFocus.addEventListener('pointerdown', event => {
-  if (event.button !== 0 || !event.isPrimary || focusHold) return;
-  suppressFocusClick = false;
-  if (!['running','paused'].includes(focusTimer.status)) return;
-  suppressFocusClick = true;
-  startFocus.setPointerCapture(event.pointerId);
-  startFocus.classList.add('holding');
-  focusHold = {
-    id:event.pointerId, started:performance.now(),
-    timeout:setTimeout(() => {
-      cancelFocusHold();
-      if (document.body.dataset.view === 'home' && !document.hidden) endFocusSession();
-    },holdDuration)
-  };
+const cancelFocusHold = bindFocusHold(startFocus, {
+  canHold: () => document.body.dataset.view === 'home' && ['running','paused'].includes(focusTimer.status),
+  onTap: toggleFocus,
+  onEnd: endFocusSession
 });
-startFocus.addEventListener('pointermove', event => {
-  if (focusHold?.id !== event.pointerId) return;
-  const rect = startFocus.getBoundingClientRect();
-  if (event.clientX < rect.left || event.clientX > rect.right ||
-      event.clientY < rect.top || event.clientY > rect.bottom) cancelFocusHold();
+window.desktopPet.onFocusCommand(command => {
+  if (command === 'expired') return renderFocus();
+  if (command === 'end') {
+    if (endDialog.open) endDialog.close('cancel');
+    endFocusSession();
+  } else if ((command === 'pause' && focusTimer.status === 'running') ||
+             (command === 'resume' && focusTimer.status === 'paused')) {
+    toggleFocus();
+  }
 });
-startFocus.addEventListener('pointerup', event => {
-  if (focusHold?.id !== event.pointerId) return;
-  suppressFocusClick = performance.now() - focusHold.started >= 300;
-  cancelFocusHold();
-});
-for (const type of ['pointercancel','lostpointercapture','blur']) startFocus.addEventListener(type,cancelFocusHold);
-window.addEventListener('blur',cancelFocusHold);
-document.addEventListener('visibilitychange',cancelFocusHold);
-document.addEventListener('keydown',event => { if (event.key === 'Escape') cancelFocusHold(); });
 changeFocusLayout(['running','paused'].includes(focusTimer.status) ? 'restore' : 'ready');
 setActiveView('home');
 renderFocus();
-setInterval(renderFocus, 1000);
+window.desktopPet.publishFocus(focusTimer);
 setInterval(renderWorkbenchReminders, 30000);
 
 function renderFocusPage() {

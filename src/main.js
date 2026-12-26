@@ -53,6 +53,7 @@ const operators = createOperatorCatalog(path.join(__dirname, '..'), getResourceD
 
 let managerWindow;
 let petWindow;
+let activeFocus = null;
 let petMenuWindow;
 let petMenuReady = false;
 let pendingMenuPosition;
@@ -136,7 +137,7 @@ const petWindowSize = {
 
 const fallbackPetBodyBounds = {
   left: 138,
-  top: -120,
+  top: 0,
   width: 168,
   height: 339
 };
@@ -253,7 +254,7 @@ function getPetBoundsInsideDisplay(bounds, petBodyBounds = fallbackPetBodyBounds
 }
 
 function keepPetInsideDisplay(petBodyBounds) {
-  if (!isMacOS || !petWindow || petWindow.isDestroyed()) {
+  if ((!isMacOS && !activeFocus) || !petWindow || petWindow.isDestroyed()) {
     return;
   }
 
@@ -563,8 +564,9 @@ function createManagerWindow() {
   }
 
   managerWindow.on("close", (event) => {
-    if (tray && !isQuitting) {
-      writeLog("manager:hide-to-tray");
+    // Keep the sole timer and its daily totals alive for the desktop controls.
+    if ((tray || (activeFocus && petWindow)) && !isQuitting) {
+      writeLog("manager:hide");
       event.preventDefault();
       managerWindow.hide();
     }
@@ -573,6 +575,7 @@ function createManagerWindow() {
   managerWindow.on("closed", () => {
     writeLog("manager:closed");
     managerWindow = null;
+    activeFocus = null;
   });
 
   attachWindowDiagnostics(managerWindow, "manager");
@@ -675,6 +678,13 @@ function createPetWindow(operatorId = selectedOperatorId, actionId = selectedAct
     }
   });
 
+  // Move the transparent window's origin up instead of cropping the top
+  // of the video. The pet stays in place with room for the capsule.
+  const [x, y] = petWindow.getPosition();
+  petWindow.setPosition(x, y - 120, false);
+  petWindow.webContents.on('did-finish-load', () => {
+    if (activeFocus) petWindow.webContents.send('focus:state', activeFocus);
+  });
   applyPetAlwaysOnTop();
   petWindow.on("resize", enforceWindowsPetSize);
   petWindow.on("blur", dismissMenuOnOutsideFocus);
@@ -706,8 +716,17 @@ function createPetWindow(operatorId = selectedOperatorId, actionId = selectedAct
     });
   }
   attachWindowDiagnostics(petWindow, "pet");
+  const query = { operator: selectedOperatorId, action: selectedActionId };
+  if (isMacOS && parseInt(process.getSystemVersion(), 10) >= 26) {
+    try {
+      require('./macos/pet-glass')(petWindow);
+      query.glass = 'native';
+    } catch (error) {
+      writeLog('pet:glass-unavailable', error.message);
+    }
+  }
   petWindow.loadFile(path.join(__dirname, "pet", "pet.html"), {
-    query: { operator: selectedOperatorId, action: selectedActionId }
+    query
   });
   sendPetSelection();
 
@@ -787,6 +806,17 @@ ipcMain.handle("operators:get", () => ({
 }));
 ipcMain.handle("pet:show", (_event, selection) => {
   createPetWindow(selection.operatorId, selection.actionId);
+});
+ipcMain.on('focus:state', (event, timer) => {
+  if (event.sender !== managerWindow?.webContents) return;
+  activeFocus = ['running', 'paused'].includes(timer?.status) ? timer : null;
+  petWindow?.webContents.send('focus:state', timer);
+});
+ipcMain.on('focus:command', (event, command) => {
+  if (event.sender !== petWindow?.webContents || !activeFocus) return;
+  if (['pause', 'resume', 'end', 'expired'].includes(command)) {
+    managerWindow?.webContents.send('focus:command', command);
+  }
 });
 ipcMain.handle("reminder:show", (_event, reminder) => showPetReminder(reminder));
 ipcMain.handle("pet:show-menu", (_event, petBodyBounds) => {

@@ -1,3 +1,7 @@
+function formatFocusClock(seconds) {
+  return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
 /* Wall-clock deadlines keep focus time accurate across throttling and sleep. */
 class FocusTimer {
   constructor(duration = 1500, saved = null) {
@@ -17,6 +21,11 @@ class FocusTimer {
   }
   remaining(now = Date.now()) {
     return this.status === 'running' ? Math.max(0, Math.ceil((this.deadline - now) / 1000)) : this.seconds;
+  }
+  // Both surfaces change digits at the same deadline-relative second.
+  nextTick(now = Date.now()) {
+    if (this.status !== 'running') return 1000;
+    return Math.max(1, (this.deadline - now - 1) % 1000 + 1);
   }
   start(now = Date.now()) {
     if (this.status === 'running') return;

@@ -107,8 +107,10 @@ fs.writeFileSync(bootstrap, `const {app}=require('electron');require('node:os').
     await page.locator('.operator-card').last().click();
     await page.keyboard.press('ArrowDown');
     await checkDetail(matches[0]);
-    await next.click();
-    await checkDetail(matches.at(-1));
+    for (const outfit of matches.slice(1)) {
+      await next.click();
+      await checkDetail(outfit);
+    }
     await page.locator('#back-to-list').click();
     assert.equal(await page.evaluate(() => document.activeElement.dataset.operatorId), matches.at(-1).id);
     await page.locator('#operator-search').fill('');
