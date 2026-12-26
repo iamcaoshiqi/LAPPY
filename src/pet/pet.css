@@ -72,6 +72,18 @@ body {
   backdrop-filter: blur(3px);
   box-shadow: var(--depth);
 }
+/* The transparent Windows window cannot sample the wallpaper. Keep the
+   existing highlights over a tinted base even when there is nothing to blur. */
+[data-platform="win32"] #pet-focus > :is(.pet-time,button) {
+  background-color: light-dark(rgba(255,252,248,.38), rgba(30,30,30,.62));
+  backdrop-filter: blur(24px) saturate(135%);
+}
+@media (prefers-reduced-transparency: reduce) {
+  [data-platform="win32"] #pet-focus > :is(.pet-time,button) {
+    background-color: var(--wb-surface);
+    backdrop-filter: none;
+  }
+}
 #pet-focus > :is(.pet-time,button)::before,
 #pet-focus > :is(.pet-time,button)::after {
   content: "";

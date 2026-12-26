@@ -48,6 +48,12 @@ async function checkPetFocus() {
     await waitAction('relax');
     await capsule.waitFor();
     const nativeGlass = await capsule.evaluate(el => el.classList.contains('native-glass'));
+    assert.equal(await pet.evaluate(() => document.documentElement.dataset.platform), process.platform);
+    if (process.platform === 'win32') assert.equal(nativeGlass, false);
+    // Exercise Windows styling on cross-build hosts without the AppKit bridge.
+    if (!nativeGlass && process.platform !== 'win32') {
+      await pet.evaluate(() => { document.documentElement.dataset.platform = 'win32'; });
+    }
     if (process.platform === 'darwin' && parseInt(os.release(),10) >= 25 &&
         fs.existsSync(path.resolve(__dirname, '../output/native/pet-glass.node'))) {
       assert.ok(nativeGlass, 'the built macOS glass bridge should load');
@@ -59,13 +65,18 @@ async function checkPetFocus() {
       });
     }
     assert.equal(await pet.evaluate(() => petTimer.deadline), await home.evaluate(() => focusTimer.deadline));
-    await pet.waitForFunction(() => !petFocus.getAnimations().length);
+    await pet.mouse.move(40,40);
+    await pet.waitForFunction(() => !petFocus.classList.contains('expanded') &&
+      !petFocus.getAnimations({subtree:true}).length);
     const clip = {x:145,y:40,width:280,height:280};
     const capture = name => pet.screenshot({path:path.join(output,name+'.png'),clip,omitBackground:true});
     await capture('running');
     const compact = await time.boundingBox();
     await hover();
     await capture('hover');
+    // Changing nativeTheme can interrupt pointer hover on a transparent window.
+    // Keep the row open with keyboard focus while testing all three surfaces.
+    await toggle.focus();
     const backgrounds = {};
     for (const appearance of ['light','dark','system']) {
       const {resolvedAppearance} = await home.evaluate(appearance =>
@@ -90,7 +101,21 @@ async function checkPetFocus() {
       else backgrounds[theme] = background;
       // Chromium screenshots exclude AppKit. Check the actual pane bounds below.
       if (!nativeGlass && appearance !== 'system') {
-        await pet.evaluate(() => { document.body.style.background = 'var(--wb-bg)'; });
+        const {panes, reduced} = await pet.evaluate(() => ({
+          reduced: matchMedia('(prefers-reduced-transparency: reduce)').matches,
+          panes: [...petFocus.children].map(el => {
+            const style = getComputedStyle(el);
+            return [style.backgroundColor, style.backdropFilter, style.backgroundImage];
+          })
+        }));
+        assert.equal(panes.length, 3);
+        for (const pane of panes) {
+          assert.deepEqual(pane, panes[0]);
+          assert.notEqual(pane[0], 'rgba(0, 0, 0, 0)');
+          assert.equal(pane[1], reduced ? 'none' : 'blur(24px) saturate(1.35)');
+          assert.match(pane[2], /linear-gradient/);
+        }
+        await pet.evaluate(() => { document.body.style.background = 'linear-gradient(90deg, #111 44%, #fff 44%)'; });
         await capture(theme);
         await pet.evaluate(() => { document.body.style.background = ''; });
       }
@@ -100,6 +125,8 @@ async function checkPetFocus() {
     } else {
       assert.notEqual(backgrounds.light, backgrounds.dark, 'fallback glass tint should follow the theme');
     }
+    await hover();
+    await toggle.blur();
     const expanded = await time.boundingBox();
     const pause = await toggle.boundingBox();
     const stop = await end.boundingBox();

@@ -8,6 +8,8 @@ let petTick;
 let focusBounds;
 let collapseTick;
 
+document.documentElement.dataset.platform = window.desktopPet.platform;
+
 // Keep AppKit behind the actual CSS boxes, including interrupted hover transitions.
 // An idle clock needs no continuous animation loop or desktop capture.
 if (params.get('glass') === 'native') {
