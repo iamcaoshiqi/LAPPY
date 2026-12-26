@@ -218,10 +218,50 @@
       "englishName": "Aphrissa",
       "skin": "default",
       "introduction": "你会是那个特殊的样本吗？"
+    },
+    {
+      "id": "hellagur",
+      "category": "近卫",
+      "name": "赫拉格",
+      "englishName": "Hellagur",
+      "skin": "default",
+      "introduction": "气色不错，博士。"
+    },
+    {
+      "id": "tragodia",
+      "category": "辅助",
+      "name": "酒神",
+      "englishName": "Tragodia",
+      "skin": "default",
+      "introduction": "一出不成熟的独幕剧，你愿做第一位观众吗？"
+    },
+    {
+      "id": "eyjafjalla",
+      "category": "术士",
+      "name": "艾雅法拉",
+      "englishName": "Eyjafjalla",
+      "skin": "default",
+      "introduction": "前辈，您借我的天灾研究笔记我都读完了，还有其他的吗？"
+    },
+    {
+      "id": "saria",
+      "category": "重装",
+      "name": "塞雷娅",
+      "englishName": "Saria",
+      "skin": "default",
+      "introduction": "一切必须回归既有的秩序，我不准许任何人违背法则。"
+    },
+    {
+      "id": "amiya_skin_rry",
+      "category": "术士",
+      "name": "阿米娅",
+      "englishName": "Amiya",
+      "skin": "溶溶月",
+      "introduction": "能再一次和您并肩作战真是太好了，博士！"
     }
   ],
   "introductionFetchedAt": "2026-11-29",
   "categoryFetchedAt": "2026-12-03",
-  "additionalEntriesFetchedAt": "2026-12-12",
-  "englishNameFetchedAt": "2026-12-13"
+  "additionalEntriesFetchedAt": "2026-12-26",
+  "englishNameFetchedAt": "2026-12-26"
 }

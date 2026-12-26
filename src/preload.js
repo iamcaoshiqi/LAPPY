@@ -17,6 +17,14 @@ contextBridge.exposeInMainWorld("desktopPet", {
   },
   getOperators: () => ipcRenderer.invoke("operators:get"),
   showPet: (selection) => ipcRenderer.invoke("pet:show", selection),
+  publishFocus: timer => ipcRenderer.send('focus:state', timer),
+  controlFocus: command => ipcRenderer.send('focus:command', command),
+  onFocusState: callback => {
+    ipcRenderer.on('focus:state', (_event, timer) => callback(timer));
+  },
+  onFocusCommand: callback => {
+    ipcRenderer.on('focus:command', (_event, command) => callback(command));
+  },
   showReminder: (reminder) => ipcRenderer.invoke("reminder:show", reminder),
   getReminders: (legacy) => ipcRenderer.invoke("reminders:get", legacy),
   saveReminders: (reminders) => ipcRenderer.invoke("reminders:save", reminders),
@@ -28,6 +36,7 @@ contextBridge.exposeInMainWorld("desktopPet", {
   resizeReminderBubble: (size) => ipcRenderer.invoke("reminder:resize", size),
   closeReminderBubble: () => ipcRenderer.send("reminder:close"),
   reportPetBounds: (bounds) => ipcRenderer.send("pet:body-bounds", bounds),
+  updatePetGlass: frames => ipcRenderer.send('pet:glass', frames),
   setPetSelection: (selection) => ipcRenderer.send("pet:set-selection", selection),
   reportPetActionEnded: (selection) => ipcRenderer.send("pet:action-ended", selection),
   setPetAlwaysOnTop: (enabled) => ipcRenderer.send("pet:set-always-on-top", enabled),

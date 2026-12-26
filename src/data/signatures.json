@@ -21,5 +21,9 @@
   "kichisei": {"width":163,"height":67,"color":"#84572d"},
   "kaltsit_esperanta": {"width":240,"height":73,"color":"#336457"},
   "mokoto_yuki": {"width":208,"height":59,"color":"#364d80"},
-  "aphrissa": {"width":165,"height":73,"color":"#675080"}
+  "aphrissa": {"width":165,"height":73,"color":"#675080"},
+  "hellagur": {"width":142,"height":73,"color":"#71552b"},
+  "tragodia": {"width":145,"height":73,"color":"#48427c"},
+  "eyjafjalla": {"width":182,"height":73,"color":"#a04b48"},
+  "saria": {"width":170,"height":58,"color":"#544944"}
 }

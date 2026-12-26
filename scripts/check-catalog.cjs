@@ -48,7 +48,8 @@ fs.writeFileSync(bootstrap, `const {app}=require('electron');require('node:os').
     await page.locator('#large-list-mode').click();
     for (const [query,id] of [
       ['幻梦奇境','kichisei_skin_hmqj'],['寰宇独奏','amiya_skin_hydz'],['clementia','clementia'],['典雅噩兆','lappland_skin_ezdy'],
-      ["Wis'adel",'wisadel'],["Wiš'adel",'wisadel'],['Makoto Yuki','mokoto_yuki']
+      ["Wis'adel",'wisadel'],["Wiš'adel",'wisadel'],['Makoto Yuki','mokoto_yuki'],
+      ['赫拉格','hellagur'],['Tragodia','tragodia'],['Eyjafjalla','eyjafjalla'],['塞雷娅','saria'],['溶溶月','amiya_skin_rry']
     ]) {
       await page.locator('#operator-search').fill(query);
       assert.equal(await page.locator('.operator-card').count(), 1, `search ${query}/${id}`);

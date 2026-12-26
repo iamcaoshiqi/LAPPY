@@ -15,7 +15,7 @@ body {
 #pet-video {
   position: absolute;
   left: 86px;
-  top: -120px;
+  top: 0;
   width: 62%;
   height: 62%;
   object-fit: contain;
@@ -23,4 +23,179 @@ body {
   user-select: none;
   pointer-events: auto;
   -webkit-app-region: no-drag;
+}
+
+#pet-focus {
+  --moon: light-dark(#344963, #f1f7ff);
+  --ink-shadow: light-dark(#ffffff80, #0009);
+  --step: 43px; /* 36px control and 7px gap */
+  position: absolute;
+  translate: -50% -100%;
+  width: max-content;
+  color: light-dark(var(--wb-text), white);
+  font: 600 17px/1 -apple-system, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .01em;
+  user-select: none;
+  transform-origin: center bottom;
+  animation: capsule-in 220ms var(--ease-out);
+}
+#pet-focus.finished > button, #pet-focus.finished .pet-dial,
+#pet-focus.paused :is(.pet-dial circle,.pet-glyph g),
+#pet-focus:not(.paused) path { display: none; }
+#pet-focus.finished { font-size: 14px; animation: capsule-out 240ms ease 2.6s forwards; }
+
+/* One continuous pointer target, even across the two transparent gaps. */
+#pet-focus::before {
+  content: "";
+  position: absolute;
+  inset: -5px -2px;
+  border-radius: 24px;
+}
+#pet-focus.expanded::before { inset-inline: calc(-5px - var(--step)); }
+#pet-focus > :is(.pet-time,button) {
+  --shine-x: 26%;
+  --glint: 0;
+  --depth: inset 0 1.5px 1px #fff5, inset 1px 0 3px #ffffff40,
+    inset 0 -1.5px 2px #ffffff59, inset 0 0 7px #ffffff30, inset 0 -4px 6px light-dark(#0000000c, #00000038),
+    0 4px 12px light-dark(#0000001a, #00000030), 0 1px 2px light-dark(#00000020, #00000038);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  border-radius: 99px;
+  background:
+    radial-gradient(ellipse 80% 58% at 70% 105%, #ffffff41, transparent),
+    linear-gradient(156deg, #ffffff26, transparent 44%, light-dark(#ffffff30, #33333330)),
+    linear-gradient(light-dark(#ffffffad, #17171770), light-dark(#fffefcd6, #111111a8) 53%, light-dark(#ffffff99, #14141468));
+  backdrop-filter: blur(3px);
+  box-shadow: var(--depth);
+}
+#pet-focus > :is(.pet-time,button)::before,
+#pet-focus > :is(.pet-time,button)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+}
+#pet-focus > :is(.pet-time,button)::before {
+  padding: 1px;
+  background:
+    radial-gradient(ellipse 40px 22px at var(--shine-x) 0%, rgb(255 255 255 / var(--glint)), transparent),
+    linear-gradient(147deg, white 4%, #ffffffb8 17%, #ffffff29 35%, #ffffff16 55%, #ffffff80 75%, white 94%);
+  mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
+  mask-composite: exclude;
+}
+/* Regular glass already provides depth, highlights and contrast. */
+#pet-focus.native-glass {
+  --ink-shadow: transparent;
+  --moon: currentColor;
+}
+#pet-focus.native-glass > :is(.pet-time,button) {
+  --depth: 0 0 transparent;
+  background: none;
+  backdrop-filter: none;
+}
+#pet-focus.native-glass > :is(.pet-time,button)::before,
+#pet-focus.native-glass > :is(.pet-time,button)::after { display: none; }
+#pet-focus > :is(.pet-time,button)::after {
+  background: radial-gradient(ellipse 29px 14px at var(--shine-x) 0%, #fff8, transparent);
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+.pet-time {
+  position: relative;
+  z-index: 1;
+  min-width: 100px;
+  padding: 0 12px;
+  gap: 8px;
+  text-shadow: 0 1px 3px var(--ink-shadow);
+  transition: transform 170ms var(--ease-out);
+}
+.pet-dial {
+  width: 17px;
+  height: 17px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--moon);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.pet-dial circle:first-child { stroke: light-dark(var(--moon), #e3efff); }
+:root[data-appearance="dark"] #pet-focus:not(.native-glass) .pet-dial { filter: drop-shadow(0 1px 1px #0714279c); }
+:root[data-appearance="dark"] #pet-focus:not(.native-glass) :is(#pet-progress, .pet-dial path) {
+  filter: drop-shadow(0 0 1.3px #fbfdffb0) drop-shadow(0 0 3.4px #cee5ff80);
+}
+
+#pet-focus button {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 7px);
+  width: 36px;
+  padding: 0;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  touch-action: none;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-46px) scale(.84);
+  transition: opacity 105ms ease-out, transform 165ms var(--ease-out), box-shadow 130ms;
+}
+#pet-focus button:last-child {
+  left: calc(100% + 7px + var(--step));
+  transform: translateX(-85px) scale(.84);
+}
+#pet-focus.expanded .pet-time,
+#pet-focus.expanded button {
+  transform: translateX(calc(-1 * var(--step)));
+  transition-duration: 235ms;
+}
+#pet-focus.expanded button {
+  pointer-events: auto;
+  opacity: 1;
+  transition-duration: 115ms, 235ms, 130ms;
+}
+#pet-focus button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+#pet-focus button svg { pointer-events: none; }
+.pet-glyph {
+  width: 16px;
+  fill: currentColor;
+  filter: drop-shadow(0 1px 3px var(--ink-shadow));
+  transition: transform 140ms var(--ease-out);
+}
+#pet-focus button:is(:active,.holding) .pet-glyph { transform: scale(.84); }
+@media (hover: hover) and (pointer: fine) {
+  #pet-focus.expanded .pet-time, #pet-focus button:hover { --glint: .94; }
+  #pet-focus.expanded .pet-time::after { opacity: .28; }
+  #pet-focus button:hover::after { opacity: .52; }
+  #pet-focus button:hover { box-shadow: inset 0 0 0 20px #ffffff19, var(--depth); }
+}
+
+.pet-hold {
+  position: absolute;
+  inset: -3px;
+  width: 42px;
+  height: 42px;
+  overflow: visible;
+  opacity: 0;
+  transform: rotate(-90deg);
+  filter: drop-shadow(0 0 1px #70b5ffe6) drop-shadow(0 0 2px #c3e7ff99);
+}
+.pet-hold .focus-hold-trail {
+  stroke: #f1f7ff;
+  stroke-width: 2;
+  stroke-dasharray: 100 100;
+  stroke-dashoffset: 100px;
+}
+.pet-hold .focus-hold-tip { stroke: white; stroke-width: 3.6; stroke-dasharray: .1 99.9; }
+.holding .pet-hold { opacity: 1; transition: opacity 90ms ease-out 80ms; }
+@keyframes capsule-in { from { opacity: 0; transform: translateY(5px) scale(.94); } }
+@keyframes capsule-out { to { opacity: 0; transform: translateY(4px) scale(.96); } }
+@media (prefers-reduced-motion: reduce) {
+  #pet-focus, #pet-focus.finished { animation: none; }
+  #pet-focus *, #pet-focus *::after { transition: none !important; }
+  .pet-hold .focus-hold-tip { display: none; }
 }

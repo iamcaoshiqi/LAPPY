@@ -1,8 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { layoutHoneycomb } = require('../src/renderer/avatar-honeycomb');
+const catalogSize = require('../src/data/operator-catalog.json').entries.length;
 
-for (const count of [0,1,3,7,27,54]) {
+for (const count of [0,1,3,7,27,catalogSize,54]) {
   test(`${count} entries retain unique centers and non-overlapping circles`, () => {
     for (const [width,height] of [[760,402],[360,245],[1160,690]]) {
       const points = layoutHoneycomb(count,width,height);
@@ -13,7 +14,7 @@ for (const count of [0,1,3,7,27,54]) {
         for (const b of points.slice(0,i)) {
           assert.ok(Math.hypot(a.x-b.x,a.y-b.y) >= (a.diameter+b.diameter)/2);
         }
-        if (count <= 27 && width >= 760) {
+        if (count <= catalogSize && width >= 760) {
           assert.ok(Math.min(a.x,a.y,width-a.x,height-a.y) >= a.diameter/2);
         }
       }

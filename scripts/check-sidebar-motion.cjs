@@ -13,7 +13,7 @@ fs.writeFileSync(bootstrap, `const {app}=require('electron');require('node:os').
 const settled = page => page.waitForFunction(() => !document.querySelector('.app-shell').getAnimations().length && !document.querySelector('.sidebar').getAnimations({subtree:true}).length);
 const geometry = page => page.evaluate(() => ({
   width:document.querySelector('.sidebar').getBoundingClientRect().width,
-  icon:[...document.querySelectorAll('.nav-item img,.nav-item svg')].map(el=>({x:el.getBoundingClientRect().x,y:el.getBoundingClientRect().y,width:el.getBoundingClientRect().width})),
+  icon:[...document.querySelectorAll('.nav-item .nav-icon')].map(el=>({x:el.getBoundingClientRect().x,y:el.getBoundingClientRect().y,width:el.getBoundingClientRect().width})),
   opacity:Number(getComputedStyle(document.querySelector('.nav-item span')).opacity),
   scroll:document.documentElement.scrollWidth,
   viewport:innerWidth
@@ -26,17 +26,24 @@ const geometry = page => page.evaluate(() => ({
     const errors=[]; page.on('pageerror',error=>errors.push(error.message));
     await page.waitForSelector('.home-portrait');
     await page.waitForSelector('body.sidebar-ready');
-    const iconMotion=await page.evaluate(async()=>{
-      document.body.dataset.input='pointer';
-      const item=document.querySelector('.nav-item[data-view=operator]');
-      item.click();
-      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-      const icon=item.querySelector('svg,img');
-      return icon.getAnimations({subtree:true}).some(animation=>animation.effect.getKeyframes().some(frame=>'transform' in frame));
+    const nav = view => page.locator(`.nav-item[data-view=${view}]`);
+    const glass = page.locator('.nav-glass');
+    const visibleGlass = () => glass.evaluateAll(icons => icons
+      .filter(icon => getComputedStyle(icon).opacity === '1')
+      .map(icon => icon.closest('button').dataset.view));
+    await page.locator('#sidebar-toggle').hover();
+    await settled(page);
+    assert.deepEqual(await visibleGlass(), [], 'The selected view also rests in outline');
+    assert.equal(await glass.count(), 4);
+    assert.equal(await nav('settings').locator('.nav-glass').count(), 0);
+    const portraits = page.locator('.nav-glass image');
+    assert.equal(await portraits.count(), 4);
+    await portraits.evaluateAll(images => Promise.all(images.map(image => image.decode())));
+    await page.locator('.nav-glass .tinted').evaluateAll(panes => {
+      if (!panes.length || panes.some(pane => !['0.6','60%'].includes(getComputedStyle(pane).fillOpacity))) {
+        throw new Error('Expected a 60% tint on the glass panes');
+      }
     });
-    assert.ok(iconMotion,'Changing navigation should animate the icon itself');
-    await page.locator('.nav-item[data-view=home]').click();
-    await page.waitForFunction(()=>!document.querySelector('.sidebar').getAnimations({subtree:true}).length);
     const results=[];
     for (const size of [[1020,740],[1201,901],[1440,960]]) {
       await app.evaluate(({BrowserWindow},size)=>BrowserWindow.getAllWindows()[0].setContentSize(...size),size);
@@ -44,7 +51,10 @@ const geometry = page => page.evaluate(() => ({
         await selectTheme(page, theme);
         await settled(page);
         const before=await geometry(page);
-        const labelsFit=await page.locator('.nav-item').evaluateAll(buttons=>buttons.every(button=>button.querySelector('span').getBoundingClientRect().right<=button.getBoundingClientRect().right-1));
+        const labelsFit=await page.locator('.nav-item').evaluateAll(buttons=>buttons.every(button=>{
+          const label=button.querySelector('span');
+          return label.scrollWidth<=label.clientWidth && label.getBoundingClientRect().right<=button.getBoundingClientRect().right-1;
+        }));
         assert.ok(labelsFit,'Expanded navigation labels must not be clipped');
         // Start and sample inside the renderer to avoid transport delays.
         const during=await page.evaluate(async()=>{
@@ -62,6 +72,17 @@ const geometry = page => page.evaluate(() => ({
         assert.equal(collapsed.opacity,0);
         assert.equal(await page.locator('#sidebar-toggle').getAttribute('aria-expanded'),'false');
         assert.ok(collapsed.scroll<=collapsed.viewport);
+        if (size[0] === 1020) {
+          await nav('home').hover();
+          await settled(page);
+          assert.deepEqual(await visibleGlass(), ['home']);
+          const clearRoof = await nav('home').evaluate(button => {
+            const roof = button.querySelector('.roof').getBoundingClientRect();
+            return roof.top < button.getBoundingClientRect().top && getComputedStyle(button).overflow === 'visible';
+          });
+          assert.ok(clearRoof, 'The roof lifts beyond the button without clipping');
+          await page.locator('.sidebar').screenshot({path:path.join(output, `home-${theme}.png`)});
+        }
         await page.locator('.nav-item[data-view=settings]').click();
         assert.ok(await page.locator('#settings-view').isVisible());
         await page.locator('#settings-sidebar').uncheck();
@@ -88,35 +109,43 @@ const geometry = page => page.evaluate(() => ({
     assert.ok(Math.abs(rapid.before-rapid.after)<1,JSON.stringify(rapid));
     await settled(page);
     assert.equal(await page.locator('#sidebar-toggle').getAttribute('aria-expanded'),'true');
-    for (const view of ['operator','reminders','settings','home']) {
-      const moving=await page.evaluate(async view=>{
-        const button=document.querySelector(`.nav-item[data-view=${view}]`);
-        button.click();
-        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-        return button.querySelector('.nav-icon').getAnimations({subtree:true}).some(animation=>animation.effect.getKeyframes().some(frame=>'transform' in frame));
-      },view);
-      assert.ok(moving,`${view} icon should move on selection`);
-      await settled(page);
-      assert.equal(await page.locator('.nav-item[aria-current=page]').getAttribute('data-view'),view);
-      const repeated=await page.evaluate(view=>{
-        const button=document.querySelector(`.nav-item[data-view=${view}]`);
-        button.click();
-        return button.querySelector('.nav-icon').getAnimations({subtree:true}).length;
-      },view);
-      assert.equal(repeated,0,'Selecting the current view must not replay its icon transition');
-    }
-    const iconReversal=await page.evaluate(async()=>{
-      const settings=document.querySelector('.nav-item[data-view=settings]');
-      const knob=settings.querySelector('.nav-icon > .nav-slider-top');
-      settings.click();
-      await new Promise(resolve=>setTimeout(resolve,60));
-      const before=getComputedStyle(knob).transform;
-      document.querySelector('.nav-item[data-view=home]').click();
-      return {before,after:getComputedStyle(knob).transform};
-    });
-    assert.equal(iconReversal.before,iconReversal.after,'An interrupted icon must reverse from its current pose');
+    const parts = {operator: '.middle', reminders: '.dome', focus: '.lid', home: '.roof'};
+    await page.locator('#sidebar-toggle').hover();
     await settled(page);
+    for (const [view, part] of Object.entries(parts)) {
+      const button = nav(view);
+      const layer = button.locator(part);
+      const pose = () => layer.evaluate(el => getComputedStyle(el).transform);
+      const idle = await pose();
+      await button.hover();
+      await settled(page);
+      assert.deepEqual(await visibleGlass(), [view]);
+      assert.notEqual(await pose(), idle, `${view} should unfold`);
+      await page.locator('.sidebar').screenshot({path:path.join(output, `${view}-expanded.png`)});
+      await button.click();
+      await settled(page);
+      assert.equal(await page.locator('.nav-item[aria-current=page]').getAttribute('data-view'), view);
+      assert.deepEqual(await visibleGlass(), [view], 'Selecting a hovered view keeps it open');
+      await page.locator('#sidebar-toggle').hover();
+      await settled(page);
+      assert.equal(await pose(), idle);
+      assert.deepEqual(await visibleGlass(), []);
+    }
+
+    // Leave while the cards are still fanning out, then check their resting pose.
+    const middle = nav('operator').locator('.middle');
+    const atRest = await middle.evaluate(el => getComputedStyle(el).transform);
+    await nav('operator').hover();
+    await page.waitForFunction(() => document.querySelector('.nav-glass .middle').getAnimations()
+      .some(a => a.transitionProperty === 'transform' && a.effect.getComputedTiming().progress > 0));
+    await nav('settings').hover();
+    await settled(page);
+    assert.equal(await middle.evaluate(el => getComputedStyle(el).transform), atRest);
+    assert.deepEqual(await visibleGlass(), []);
     await page.emulateMedia({reducedMotion:'reduce'});
+    await nav('operator').hover();
+    assert.deepEqual(await visibleGlass(), ['operator']);
+    assert.equal(await glass.evaluateAll(icons=>icons.flatMap(icon=>icon.getAnimations({subtree:true})).length),0);
     await page.locator('.nav-item[data-view=settings]').click();
     assert.equal(await page.locator('.nav-icon').evaluateAll(icons=>icons.flatMap(icon=>icon.getAnimations({subtree:true})).length),0);
     await page.locator('.nav-item[data-view=home]').click();
@@ -137,8 +166,8 @@ const geometry = page => page.evaluate(() => ({
     await page.locator('.nav-item[data-view=home]').focus();
     await page.keyboard.press('Enter');
     assert.deepEqual(errors,[]);
-    console.log(JSON.stringify({passed:true,results,rapid,iconReversal,errors},null,2));
-    fs.writeFileSync(path.join(output,'motion-check.json'),JSON.stringify({passed:true,results,rapid,iconReversal,errors},null,2));
+    console.log(JSON.stringify({passed:true,results,rapid,errors},null,2));
+    fs.writeFileSync(path.join(output,'motion-check.json'),JSON.stringify({passed:true,results,rapid,errors},null,2));
     if (process.argv.includes('--render-studies')) {
       await page.emulateMedia({reducedMotion:'reduce'});
       await page.addScriptTag({path:path.join(root,'docs/previews/sidebar-2026-12-03/designs.js')});

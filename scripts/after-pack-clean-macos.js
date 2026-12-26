@@ -21,6 +21,8 @@ exports.default = async function afterPack(context) {
   }
 
   const appPath = join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`);
+  // Build outside the asar before electron-builder signs the application.
+  require('./build-pet-glass.cjs')(join(appPath, 'Contents', 'Resources'));
 
   execFileSync("xattr", ["-cr", appPath], { stdio: "inherit" });
   execFileSync("xattr", ["-cr", join(appPath, "Contents", "Frameworks", "Electron Framework.framework")], { stdio: "inherit" });

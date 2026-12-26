@@ -171,10 +171,46 @@ fs.writeFileSync(bootstrap,`const {app}=require('electron');require('os').homedi
   }
   const checked = page.locator('.home-portrait[aria-current=true]');
   const preview = page.locator('.home-portrait[aria-checked=true]');
-  assert.equal(await page.locator('.home-avatar-check:visible').count(),0);
+  const checkMarkers = async (petSlot, lightSlot) => {
+   const markers = await page.locator('.home-portrait').evaluateAll(buttons => buttons.map(button => ({
+    ears:button.querySelector('.home-pet-ears').checkVisibility(),
+    light:getComputedStyle(button.lastElementChild,'::after').content !== 'none',
+    diamond:getComputedStyle(button.firstElementChild,'::before').content !== 'none'
+   })));
+   assert.deepEqual(markers, defaults.map((_, i) => ({ears:i===petSlot,light:i===lightSlot,diamond:false})));
+   assert.ok(await page.locator('#home-portraits').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+   if (petSlot === null) return;
+   const label = await checked.locator('.home-portrait-label').boundingBox();
+   const ears = checked.locator('.home-pet-ears');
+   await ears.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
+   const mark = await ears.boundingBox();
+   assert.ok(Math.abs(mark.x+mark.width/2-label.x-label.width/2)<1 &&
+    Math.abs(label.y-mark.y-mark.height-2)<1, 'the cat sits directly above the name');
+   assert.ok(mark.y > (await checked.boundingBox()).y, 'the keyboard focus ring clears the cat');
+  };
+  await checkMarkers(null,0);
   await page.locator('#home-show-pet').click();
   await checked.waitFor();
+  await checkMarkers(0,null);
+  const toast = await page.locator('#workbench-feedback').boundingBox();
+  assert.ok(toast.y+toast.height <= (await page.locator('.home-dock').boundingBox()).y+1);
   assert.ok(await page.locator('#home-show-pet').isDisabled());
+  await page.locator('.home-portrait').nth(1).click();
+  await checkMarkers(0,1);
+  assert.equal(await checked.locator('.home-pet-ears').evaluate(el => getComputedStyle(el).animationName),'none');
+  const labels = () => page.locator('.home-portrait-label').evaluateAll(items => items.map(el => el.getBoundingClientRect().toJSON()));
+  const beforeSwitch = await labels();
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.locator('#home-show-pet').click();
+  await checkMarkers(1,null);
+  assert.deepEqual(await labels(),beforeSwitch,'applying a skin keeps all four names in place');
+  assert.equal(await checked.locator('.home-pet-ears').evaluate(el => getComputedStyle(el).animationName),'home-pet-hop');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.locator('.home-portrait').first().click();
+  await page.locator('#home-show-pet').click();
+  await checkMarkers(0,null);
+  assert.equal(await checked.locator('.home-pet-ears').evaluate(el => getComputedStyle(el).animationName),'none');
+  await page.emulateMedia({reducedMotion:'no-preference'});
   await page.locator('.home-portrait').nth(1).click();
   await choose('shu');
   assert.equal(await checked.getAttribute('data-operator-id'),'lappland');
@@ -183,14 +219,17 @@ fs.writeFileSync(bootstrap,`const {app}=require('electron');require('os').homedi
   await page.locator('#select-action').click();
   await page.locator('.nav-item[data-view=home]').click();
   assert.equal(await checked.getAttribute('data-operator-id'),'shu');
+  await checkMarkers(1,null);
   await choose('lappland');
   assert.equal(await checked.count(),0);
+  await checkMarkers(null,1);
   await page.locator('#home-show-pet').click();
   assert.equal(await checked.count(),1);
   assert.equal(await checked.getAttribute('aria-checked'),'true');
+  await checkMarkers(1,null);
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('/pet/pet.html')).close());
   await checked.waitFor({state:'detached'});
-  assert.equal(await page.locator('.home-avatar-check:visible').count(),0);
+  await checkMarkers(null,1);
   const dockLayout = () => page.locator('.home-portrait-label, #home-browse').evaluateAll(elements => elements.map(el => {
    const {x,y,width,height} = el.getBoundingClientRect();
    const {fontFamily,fontSize,fontWeight} = getComputedStyle(el);

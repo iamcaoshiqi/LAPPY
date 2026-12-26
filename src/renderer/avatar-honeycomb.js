@@ -1,7 +1,7 @@
 // Centers are relative to the viewport. Negative edges indicate scrollable overflow.
 function layoutHoneycomb(count, width, height) {
   if (!count) return [];
-  const columns = Math.min(6, count <= 3 ? count : Math.ceil(Math.sqrt(count * 1.25)));
+  const columns = Math.min(7, count <= 3 ? count : Math.ceil(Math.sqrt(count * 1.25)));
   const rows = [];
   for (let left = count; left > 0;) {
     const capacity = columns - (count > columns && rows.length % 2 === 0 ? 1 : 0);

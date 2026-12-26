@@ -9,7 +9,33 @@
   </head>
   <body>
     <video id="pet-video" autoplay muted playsinline></video>
+    <div id="pet-focus" role="group" aria-label="专注计时" hidden>
+      <div class="pet-time">
+        <svg class="pet-dial" viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="10" cy="10" r="8" opacity=".29"/>
+          <circle id="pet-progress" cx="10" cy="10" r="8" pathLength="100" transform="rotate(-90 10 10)"/>
+          <path d="M7 5v10M13 5v10"/>
+        </svg>
+        <span id="pet-clock" role="timer"></span>
+      </div>
+      <button id="pet-toggle" aria-label="暂停专注">
+        <svg class="pet-glyph" viewBox="0 0 16 16" aria-hidden="true">
+          <g><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></g>
+          <path d="M4 2.8Q4 1 5.6 2L14 7Q15.4 8 14 9L5.6 14Q4 15 4 13.2Z"/>
+        </svg>
+      </button>
+      <button id="pet-end" aria-label="长按结束专注" title="长按结束专注">
+        <svg class="pet-glyph" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/></svg>
+        <svg class="pet-hold" viewBox="0 0 42 42" fill="none" stroke-linecap="round" aria-hidden="true">
+          <circle class="focus-hold-trail" cx="21" cy="21" r="20" pathLength="100"/>
+          <circle class="focus-hold-tip" cx="21" cy="21" r="20" pathLength="100"/>
+        </svg>
+      </button>
+    </div>
+    <script src="../renderer/focus-timer.js"></script>
+    <script src="../renderer/focus-hold.js"></script>
     <script src="./pet.js"></script>
+    <script src="./pet-focus.js"></script>
     <script src="../appearance.js"></script>
   </body>
 </html>

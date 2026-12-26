@@ -34,3 +34,15 @@ test('ending early credits only active elapsed time', () => {
   assert.equal(timer.end(91000), 10);
   assert.equal(timer.remaining(91000), 60);
 });
+
+test('a pet opened mid-session changes digits at the same instant as the main timer', () => {
+  const { FocusTimer } = require(modulePath);
+  const timer = new FocusTimer(180 * 60);
+  timer.start(410);
+  const pet = new FocusTimer(1500, JSON.parse(JSON.stringify(timer)));
+  for (const now of [410, 812, 1409, 1410, timer.deadline - 1]) {
+    const next = now + pet.nextTick(now);
+    assert.equal(pet.remaining(next - 1), timer.remaining(now));
+    assert.equal(pet.remaining(next), timer.remaining(now) - 1);
+  }
+});
